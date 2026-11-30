@@ -19,6 +19,8 @@ import { OrdemModalHistoricoLaudos } from './detalhes/OrdemModalHistoricoLaudos'
 import { OrdemModalAdicionarServico } from './detalhes/OrdemModalAdicionarServico';
 import { OrdemModalAdicionarMaterial } from './detalhes/OrdemModalAdicionarMaterial';
 import { OrdemModalAdicionarTecnico } from './detalhes/OrdemModalAdicionarTecnico';
+import { OrdemModalAdicionarEquipamento } from './detalhes/OrdemModalAdicionarEquipamento';
+import { OrdemModalEditarInfoGeral } from './detalhes/OrdemModalEditarInfoGeral';
 import { OrdemModalFinalizar } from './detalhes/OrdemModalFinalizar';
 
 interface OrdemDetalheProps {
@@ -104,6 +106,31 @@ export function OrdemDetalhe({ ordemId }: OrdemDetalheProps) {
     fecharModalTecnico,
     salvarTecnico,
     removerTecnico,
+    // Equipamentos
+    modalEquipamentoAberta,
+    equipamentosCliente,
+    equipamentosClienteLoading,
+    equipamentoAdicionarId,
+    setEquipamentoAdicionarId,
+    equipamentoSaving,
+    remocaoEquipamentoId,
+    abrirModalAdicionarEquipamento,
+    fecharModalAdicionarEquipamento,
+    salvarEquipamento,
+    removerEquipamento,
+    aoCadastrarNovoEquipamento,
+    // Informações Gerais
+    modalInfoGeralAberta,
+    infoGeralDataAgendamento,
+    setInfoGeralDataAgendamento,
+    infoGeralDescricao,
+    setInfoGeralDescricao,
+    infoGeralObservacao,
+    setInfoGeralObservacao,
+    infoGeralSaving,
+    abrirModalInfoGeral,
+    fecharModalInfoGeral,
+    salvarInfoGeral,
     // Contato
     contatarClienteWhatsApp,
   } = useOrdemDetalhe(ordemId);
@@ -120,6 +147,7 @@ export function OrdemDetalhe({ ordemId }: OrdemDetalheProps) {
   const podeAlterarStatus = perfil
     ? pode.alterarStatusOperacional(perfil)
     : false;
+  const podeEditarOrdem = perfil ? pode.editarOrdem(perfil) : false;
 
   if (loading) {
     return (
@@ -174,7 +202,10 @@ export function OrdemDetalhe({ ordemId }: OrdemDetalheProps) {
         <div className="lg:col-span-2 flex flex-col gap-6">
           <DetalheInfoGeral
             ordem={ordem}
+            statusId={statusIdAtual}
             podeVerMetricasFinanceiras={podeVerMetricasFinanceiras}
+            podeEditar={podeEditarOrdem}
+            onEditar={abrirModalInfoGeral}
           />
 
           <DetalheServicos
@@ -200,9 +231,14 @@ export function OrdemDetalhe({ ordemId }: OrdemDetalheProps) {
 
           <DetalheEquipamentos
             equipamentos={ordem.equipamentos}
+            statusId={statusIdAtual}
             onAbrirLaudo={abrirModalLaudo}
             onAbrirHistorico={abrirModalHistorico}
             podePreencherLaudo={podePreencherLaudo}
+            podeAdicionarEquipamento={podeAlterarServicos}
+            onAdicionarEquipamento={abrirModalAdicionarEquipamento}
+            onRemoverEquipamento={removerEquipamento}
+            removendoEquipamentoId={remocaoEquipamentoId}
           />
         </div>
 
@@ -217,6 +253,7 @@ export function OrdemDetalhe({ ordemId }: OrdemDetalheProps) {
           <DetalheTecnicos
             tecnicos={ordem.tecnicos}
             tecnicoResponsavel={ordem.tecnico_responsavel}
+            statusId={statusIdAtual}
             podeAtribuirTecnicos={podeAtribuirTecnicos}
             onAtribuirTecnico={abrirModalTecnico}
             onRemoverTecnico={removerTecnico}
@@ -297,6 +334,37 @@ export function OrdemDetalhe({ ordemId }: OrdemDetalheProps) {
         onTecnicoIdChange={setTecnicoIdInput}
         onSalvar={salvarTecnico}
         salvando={tecnicoSaving}
+      />
+
+      <OrdemModalAdicionarEquipamento
+        open={modalEquipamentoAberta}
+        onOpenChange={(aberta) => {
+          if (!aberta) fecharModalAdicionarEquipamento();
+        }}
+        clienteId={ordem.cliente?.id}
+        equipamentosCliente={equipamentosCliente}
+        equipamentosVinculados={ordem.equipamentos || []}
+        loading={equipamentosClienteLoading}
+        equipamentoId={equipamentoAdicionarId}
+        onEquipamentoIdChange={setEquipamentoAdicionarId}
+        onSalvar={salvarEquipamento}
+        onNovoEquipamentoCadastrado={aoCadastrarNovoEquipamento}
+        salvando={equipamentoSaving}
+      />
+
+      <OrdemModalEditarInfoGeral
+        open={modalInfoGeralAberta}
+        onOpenChange={(aberta) => {
+          if (!aberta) fecharModalInfoGeral();
+        }}
+        dataAgendamento={infoGeralDataAgendamento}
+        onDataAgendamentoChange={setInfoGeralDataAgendamento}
+        descricao={infoGeralDescricao}
+        onDescricaoChange={setInfoGeralDescricao}
+        observacao={infoGeralObservacao}
+        onObservacaoChange={setInfoGeralObservacao}
+        onSalvar={salvarInfoGeral}
+        salvando={infoGeralSaving}
       />
 
       <OrdemModalFinalizar

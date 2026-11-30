@@ -1,7 +1,8 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { CardColapsavel } from '@/src/components/Ui/card-colapsavel';
+import { Button } from '@/src/components/Ui/button';
 import {
   Select,
   SelectContent,
@@ -20,34 +21,49 @@ import {
   ComboboxSingle,
   type ComboboxOption,
 } from '@/src/components/Ui/combobox';
-import type { UseFormReturn } from 'react-hook-form';
+import { ClienteModalCadastro } from '@/src/components/Clientes/ClienteModalCadastro';
+import type { Path, PathValue, UseFormReturn } from 'react-hook-form';
 import type { CriarOrdemFormData } from '@/src/types/ordem';
 import type { Cliente } from '@/src/types/cliente';
-import { AlertTriangle, MapPin, User as UserIcon } from 'lucide-react';
+import { AlertTriangle, MapPin, Plus, User as UserIcon } from 'lucide-react';
 
-interface SecaoClienteEnderecoProps {
-  form: UseFormReturn<CriarOrdemFormData>;
+interface ClienteEnderecoFields {
+  cliente_id: number;
+  endereco_id: number;
+}
+
+interface SecaoClienteEnderecoProps<
+  T extends ClienteEnderecoFields = CriarOrdemFormData,
+> {
+  form: UseFormReturn<T>;
   clientes: Cliente[];
   clienteAtual: Cliente | null;
   loadingClientes: boolean;
   onClienteChange: (clienteId: number) => void;
+  onAdicionarCliente?: (cliente?: Cliente) => void;
 }
 
-export function SecaoClienteEndereco({
+export function SecaoClienteEndereco<
+  T extends ClienteEnderecoFields = CriarOrdemFormData,
+>({
   form,
   clientes,
   clienteAtual,
   loadingClientes,
   onClienteChange,
-}: SecaoClienteEnderecoProps) {
+  onAdicionarCliente,
+}: SecaoClienteEnderecoProps<T>) {
+  const [modalNovoClienteAberto, setModalNovoClienteAberto] = useState(false);
   const {
     watch,
     setValue,
     formState: { errors },
   } = form;
 
-  const clienteId = watch('cliente_id');
-  const enderecoId = watch('endereco_id');
+  const clienteId = Number(watch('cliente_id' as Path<T>)) || 0;
+  const enderecoId = Number(watch('endereco_id' as Path<T>)) || 0;
+  const clienteError = errors.cliente_id as { message?: string } | undefined;
+  const enderecoError = errors.endereco_id as { message?: string } | undefined;
   const enderecos = useMemo(
     () => clienteAtual?.enderecos || [],
     [clienteAtual?.enderecos],
@@ -75,11 +91,25 @@ export function SecaoClienteEndereco({
       resumo={clienteAtual?.nome || 'Selecione cliente e endereço'}
       defaultOpenMobile={true}
       hasError={Boolean(errors.cliente_id || errors.endereco_id)}
+      headerAction={
+        onAdicionarCliente ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setModalNovoClienteAberto(true)}
+            className="h-7 gap-1 border-dashed text-xs"
+          >
+            <Plus className="size-3.5" /> Novo
+            <span className="hidden sm:inline">Cliente</span>
+          </Button>
+        ) : undefined
+      }
       className="bg-card/40 border-border/70"
       contentClassName="flex flex-col gap-4"
     >
       <FieldGroup className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Field data-invalid={Boolean(errors.cliente_id)}>
+        <Field data-invalid={Boolean(clienteError)}>
           <FieldLabel htmlFor="os-cliente">
             Cliente <span className="text-destructive">*</span>
           </FieldLabel>
@@ -96,26 +126,30 @@ export function SecaoClienteEndereco({
             searchPlaceholder="Buscar cliente por nome ou e-mail..."
             emptyMessage="Nenhum cliente encontrado."
             disabled={loadingClientes}
-            aria-invalid={Boolean(errors.cliente_id)}
+            aria-invalid={Boolean(clienteError)}
           />
-          <FieldError errors={[errors.cliente_id]} />
+          <FieldError errors={[clienteError]} />
         </Field>
 
-        <Field data-invalid={Boolean(errors.endereco_id)}>
+        <Field data-invalid={Boolean(enderecoError)}>
           <FieldLabel htmlFor="os-endereco">
             Endereço de Atendimento <span className="text-destructive">*</span>
           </FieldLabel>
           <Select
             value={enderecoId ? String(enderecoId) : ''}
             onValueChange={(val) => {
-              setValue('endereco_id', Number(val), { shouldValidate: true });
+              setValue(
+                'endereco_id' as Path<T>,
+                Number(val) as PathValue<T, Path<T>>,
+                { shouldValidate: true },
+              );
             }}
             disabled={!clienteId || enderecos.length === 0}
           >
             <SelectTrigger
               id="os-endereco"
               className="w-full"
-              aria-invalid={Boolean(errors.endereco_id)}
+              aria-invalid={Boolean(enderecoError)}
             >
               <SelectValue
                 placeholder={
@@ -137,7 +171,7 @@ export function SecaoClienteEndereco({
               </SelectGroup>
             </SelectContent>
           </Select>
-          <FieldError errors={[errors.endereco_id]} />
+          <FieldError errors={[enderecoError]} />
           {clienteId > 0 && enderecos.length === 0 && (
             <p className="text-warning flex items-center gap-1.5 text-xs">
               <AlertTriangle className="size-3.5 shrink-0" />
@@ -165,6 +199,14 @@ export function SecaoClienteEndereco({
               : ''}
           </span>
         </div>
+      )}
+
+      {onAdicionarCliente && (
+        <ClienteModalCadastro
+          aberto={modalNovoClienteAberto}
+          onOpenChange={setModalNovoClienteAberto}
+          onSucesso={onAdicionarCliente}
+        />
       )}
     </CardColapsavel>
   );
