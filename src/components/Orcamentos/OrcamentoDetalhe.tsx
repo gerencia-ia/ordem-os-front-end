@@ -195,17 +195,15 @@ export function OrcamentoDetalhe({ orcamentoId }: OrcamentoDetalheProps) {
             Visualizar PDF
           </Button>
 
-          {telefoneCliente && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={abrirWhatsApp}
-              className="text-emerald-600 hover:text-emerald-700 dark:text-emerald-400"
-            >
-              <MessageCircle className="size-4 mr-1.5" />
-              WhatsApp
-            </Button>
-          )}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={abrirWhatsApp}
+            className="text-emerald-600 hover:text-emerald-700 dark:text-emerald-400"
+          >
+            <MessageCircle className="size-4 mr-1.5" />
+            WhatsApp
+          </Button>
 
           {!isConvertido && (
             <>
@@ -312,21 +310,34 @@ export function OrcamentoDetalhe({ orcamentoId }: OrcamentoDetalheProps) {
                     </thead>
                     <tbody className="divide-y">
                       {orcamento.servicos.map((srv) => {
-                        const eq = equipamentosMap.get(
-                          Number(srv.equipamento_id),
-                        );
+                        const eq = srv.equipamento_id
+                          ? equipamentosMap.get(Number(srv.equipamento_id))
+                          : undefined;
                         const qtd = Number(srv.quantidade) || 1;
                         const unit = Number(srv.valor) || 0;
                         return (
                           <tr key={srv.id} className="text-xs">
                             <td className="p-2.5 font-medium">{srv.nome}</td>
                             <td className="p-2.5 text-muted-foreground">
-                              {eq
-                                ? `${eq.marca} ${eq.btus ? `${eq.btus} BTUs` : ''} • ${eq.local_instalacao}`
-                                : `Equipamento #${srv.equipamento_id}`}
-                              {srv.andar?.descricao
-                                ? ` (${srv.andar.descricao})`
-                                : ''}
+                              {eq ? (
+                                <>
+                                  {eq.marca}{' '}
+                                  {eq.btus ? `${eq.btus} BTUs` : ''} •{' '}
+                                  {eq.local_instalacao}
+                                  {srv.andar?.descricao
+                                    ? ` (${srv.andar.descricao})`
+                                    : ''}
+                                </>
+                              ) : srv.equipamento_id ? (
+                                <>
+                                  Equipamento #{srv.equipamento_id}
+                                  {srv.andar?.descricao
+                                    ? ` (${srv.andar.descricao})`
+                                    : ''}
+                                </>
+                              ) : (
+                                srv.andar?.descricao || 'Sem equipamento'
+                              )}
                             </td>
                             <td className="p-2.5 text-center tabular-nums">
                               {qtd}
@@ -471,7 +482,8 @@ export function OrcamentoDetalhe({ orcamentoId }: OrcamentoDetalheProps) {
             <CardContent className="flex flex-col gap-3 text-xs">
               <div>
                 <p className="font-semibold text-sm text-foreground">
-                  {orcamento.cliente?.nome || 'Não informado'}
+                  {orcamento.cliente?.nome ||
+                    'Orçamento avulso (sem cliente vinculado)'}
                 </p>
                 {orcamento.cliente?.email && (
                   <p className="text-muted-foreground mt-0.5">
@@ -555,6 +567,10 @@ export function OrcamentoDetalhe({ orcamentoId }: OrcamentoDetalheProps) {
           aberto={modalConverterAberto}
           onOpenChange={setModalConverterAberto}
           onConfirmar={converterEmOrdem}
+          onEditarOrcamento={() => {
+            setModalConverterAberto(false);
+            setModalEditarAberto(true);
+          }}
           convertendo={convertendo}
         />
       )}

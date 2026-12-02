@@ -33,13 +33,14 @@ import type {
   ConverterOrcamentoPayload,
   Orcamento,
 } from '@/src/types/orcamento';
-import { ArrowRightCircle } from 'lucide-react';
+import { AlertTriangle, ArrowRightCircle, Pencil } from 'lucide-react';
 
 interface OrcamentoModalConverterOsProps {
   orcamento: Orcamento;
   aberto: boolean;
   onOpenChange: (aberto: boolean) => void;
   onConfirmar: (payload: ConverterOrcamentoPayload) => Promise<void>;
+  onEditarOrcamento?: () => void;
   convertendo: boolean;
 }
 
@@ -48,6 +49,7 @@ export function OrcamentoModalConverterOs({
   aberto,
   onOpenChange,
   onConfirmar,
+  onEditarOrcamento,
   convertendo,
 }: OrcamentoModalConverterOsProps) {
   const [prioridades, setPrioridades] = useState<Prioridade[]>([]);
@@ -103,6 +105,29 @@ export function OrcamentoModalConverterOs({
     };
   }, [aberto]);
 
+  const semCliente = !orcamento.cliente;
+  const semEndereco = !orcamento.endereco;
+  const servicosSemEquipamento = (orcamento.servicos || []).filter(
+    (s) => !s.equipamento_id,
+  );
+  const equipamentosMap = new Map(
+    (orcamento.equipamentos || []).map((eq) => [
+      Number(eq.equipamento_id ?? eq.id),
+      eq,
+    ]),
+  );
+  const servicosAndarIncompativel = (orcamento.servicos || []).filter((s) => {
+    if (!s.equipamento_id || !s.andar?.id) return false;
+    const eq = equipamentosMap.get(Number(s.equipamento_id));
+    const eqAndarId = eq?.andar_id ?? eq?.andar?.id;
+    return Boolean(eqAndarId && Number(eqAndarId) !== Number(s.andar.id));
+  });
+  const bloqueado =
+    semCliente ||
+    semEndereco ||
+    servicosSemEquipamento.length > 0 ||
+    servicosAndarIncompativel.length > 0;
+
   const tecnicoOptions: ComboboxOption[] = tecnicos.map((t) => ({
     value: String(t.id),
     label: t.nome,
@@ -110,6 +135,7 @@ export function OrcamentoModalConverterOs({
 
   const handleConfirmar = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (bloqueado) return;
     const payload: ConverterOrcamentoPayload = {
       prioridade_id: prioridadeId ? Number(prioridadeId) : undefined,
       data_agendamento: dataAgendamento || undefined,
@@ -136,6 +162,51 @@ export function OrcamentoModalConverterOs({
         </DialogHeader>
 
         <form onSubmit={handleConfirmar} className="flex flex-col gap-4 pt-2">
+          {bloqueado && (
+            <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300 flex flex-col gap-2">
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="size-4 shrink-0 mt-0.5" />
+                <div className="flex flex-col gap-1">
+                  <p className="font-semibold">
+                    Pendências para converter em Ordem de Serviço:
+                  </p>
+                  <ul className="list-disc pl-4 space-y-0.5">
+                    {semCliente && <li>Vincule um cliente ao orçamento.</li>}
+                    {semEndereco && (
+                      <li>Selecione o endereço de atendimento do cliente.</li>
+                    )}
+                    {servicosSemEquipamento.length > 0 && (
+                      <li>
+                        Associe um equipamento aos{' '}
+                        {servicosSemEquipamento.length} serviço(s) avulso(s).
+                      </li>
+                    )}
+                    {servicosAndarIncompativel.length > 0 && (
+                      <li>
+                        {servicosAndarIncompativel.length} serviço(s) possuem
+                        equipamento com andar incompatível.
+                      </li>
+                    )}
+                  </ul>
+                </div>
+              </div>
+              {onEditarOrcamento && (
+                <div className="flex justify-end">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={onEditarOrcamento}
+                    className="h-7 gap-1.5 text-xs bg-background"
+                  >
+                    <Pencil className="size-3" />
+                    Editar Orçamento
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field>
               <FieldLabel htmlFor="conv-prioridade">Prioridade</FieldLabel>
@@ -215,7 +286,7 @@ export function OrcamentoModalConverterOs({
             >
               Cancelar
             </Button>
-            <Button type="submit" disabled={convertendo}>
+            <Button type="submit" disabled={convertendo || bloqueado}>
               {convertendo && <Spinner data-icon="inline-start" />}
               Confirmar e Gerar OS
             </Button>

@@ -27,6 +27,9 @@ interface SecaoEquipamentosProps {
   loadingEquipamentos: boolean;
   onChangeEquipamentos: (ids: number[]) => void;
   onAdicionarEquipamento: (equipamento: Equipamento) => void;
+  titulo?: React.ReactNode;
+  andaresPermitidosIds?: number[];
+  desabilitarSelecao?: boolean;
 }
 
 export function SecaoEquipamentos({
@@ -36,19 +39,29 @@ export function SecaoEquipamentos({
   loadingEquipamentos,
   onChangeEquipamentos,
   onAdicionarEquipamento,
+  titulo = '2. Equipamentos Vinculados',
+  andaresPermitidosIds,
+  desabilitarSelecao = false,
 }: SecaoEquipamentosProps) {
   const [modalNovoEquipamentoAberto, setModalNovoEquipamentoAberto] =
     useState(false);
 
   const equipamentosOptions: ComboboxOption[] = useMemo(
     () =>
-      equipamentos.map((eq) => ({
-        value: String(eq.id),
-        label: `${eq.marca} (${eq.btus})`,
-        description: eq.local_instalacao,
-        meta: eq.andar?.descricao || undefined,
-      })),
-    [equipamentos],
+      equipamentos.map((eq) => {
+        const incompativel =
+          Boolean(andaresPermitidosIds && andaresPermitidosIds.length > 0) &&
+          !andaresPermitidosIds!.includes(Number(eq.andar_id));
+        return {
+          value: String(eq.id),
+          label: `${eq.marca} (${eq.btus})`,
+          description: eq.local_instalacao,
+          meta: eq.andar?.descricao || undefined,
+          disabled: incompativel,
+          disabledReason: incompativel ? 'Andar incompatível' : undefined,
+        };
+      }),
+    [equipamentos, andaresPermitidosIds],
   );
 
   const selectedValues = useMemo(
@@ -60,7 +73,7 @@ export function SecaoEquipamentos({
     <CardColapsavel
       titulo={
         <span className="flex items-center gap-2">
-          <span>2. Equipamentos Vinculados</span>
+          <span>{titulo}</span>
           <span className="text-muted-foreground hidden text-xs font-normal sm:inline">
             ({equipamentoIdsSelecionados.length} selecionado(s))
           </span>
@@ -128,7 +141,14 @@ export function SecaoEquipamentos({
             placeholder="Selecione um ou mais equipamentos..."
             searchPlaceholder="Buscar por marca, BTUs, local ou andar..."
             emptyMessage="Nenhum equipamento encontrado."
+            disabled={desabilitarSelecao}
           />
+          {desabilitarSelecao && (
+            <p className="text-muted-foreground mt-1 text-xs">
+              Os equipamentos vinculados são atualizados automaticamente
+              conforme a associação em cada serviço abaixo.
+            </p>
+          )}
         </Field>
       )}
 

@@ -127,10 +127,6 @@ export function useOrcamentoDetalhe(orcamentoId: string | number) {
   const abrirWhatsApp = useCallback(() => {
     if (!orcamento) return;
     const telefone = orcamento.cliente?.telefones?.[0]?.numero;
-    if (!telefone) {
-      toast.error('Este cliente não possui telefone cadastrado.');
-      return;
-    }
     const url = gerarLinkWhatsAppOrcamento(telefone, orcamento);
     window.open(url, '_blank', 'noopener,noreferrer');
   }, [orcamento]);

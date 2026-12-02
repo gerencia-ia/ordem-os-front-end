@@ -32,9 +32,9 @@ import {
 } from '@/src/types/orcamento';
 import { SecaoClienteEndereco } from '@/src/components/Ordens/formulario/SecaoClienteEndereco';
 import { SecaoEquipamentos } from '@/src/components/Ordens/formulario/SecaoEquipamentos';
-import { SecaoServicos } from '@/src/components/Ordens/formulario/SecaoServicos';
+import { SecaoServicosOrcamento } from './formulario/SecaoServicosOrcamento';
 import { SecaoMateriais } from '@/src/components/Ordens/formulario/SecaoMateriais';
-import { CalendarClock, FileText, Pencil, PlusCircle } from 'lucide-react';
+import { CalendarClock, FileText, Lock, Pencil, PlusCircle } from 'lucide-react';
 
 interface OrcamentoModalFormProps {
   aberto: boolean;
@@ -58,11 +58,13 @@ export function OrcamentoModalForm({
   const {
     form,
     isEdicao,
+    isAprovado,
     salvando,
     loadingDados,
     loadingEquipamentos,
     clientes,
     clienteAtual,
+    andares,
     servicos,
     equipamentos,
     materiais,
@@ -71,6 +73,7 @@ export function OrcamentoModalForm({
     removerMaterial,
     orcamentoServicosSelecionados,
     equipamentoIdsSelecionados,
+    andaresPermitidosIds,
     valorTotalServicos,
     subtotalBruto,
     descontoNumerico,
@@ -78,7 +81,10 @@ export function OrcamentoModalForm({
     onClienteChange,
     setEquipamentosSelecionados,
     setServicosPorEquipamento,
+    setServicosAvulsosPorAndar,
+    associarEquipamentoAoServico,
     atualizarQuantidadeServico,
+    removerServico,
     adicionarNovoEquipamento,
     adicionarNovoCliente,
     onSubmit,
@@ -130,6 +136,18 @@ export function OrcamentoModalForm({
         className="flex min-h-0 flex-1 flex-col overflow-hidden"
       >
         <ModalFormularioBody className="flex flex-col gap-4">
+          {isAprovado && (
+            <div className="flex items-start gap-2.5 rounded-lg border border-blue-500/30 bg-blue-500/10 p-3 text-xs text-blue-800 dark:text-blue-300">
+              <Lock className="size-4 shrink-0 mt-0.5" />
+              <p>
+                Este orçamento está <strong>aprovado</strong>. Não é possível
+                adicionar, editar ou excluir serviços, materiais ou valores —
+                apenas vincular cliente, endereço e equipamentos compatíveis aos
+                serviços já cadastrados.
+              </p>
+            </div>
+          )}
+
           <SecaoClienteEndereco
             form={form}
             clientes={clientes}
@@ -137,37 +155,64 @@ export function OrcamentoModalForm({
             loadingClientes={loadingDados}
             onClienteChange={onClienteChange}
             onAdicionarCliente={adicionarNovoCliente}
+            obrigatorio={isAprovado}
+            titulo={
+              isAprovado
+                ? 'Cliente e Local de Atendimento'
+                : 'Cliente e Local (Opcional)'
+            }
           />
 
-          <SecaoEquipamentos
-            clienteId={clienteId}
-            equipamentos={equipamentos}
-            equipamentoIdsSelecionados={equipamentoIdsSelecionados}
-            loadingEquipamentos={loadingEquipamentos}
-            onChangeEquipamentos={setEquipamentosSelecionados}
-            onAdicionarEquipamento={adicionarNovoEquipamento}
-          />
+          {clienteId > 0 && (
+            <SecaoEquipamentos
+              clienteId={clienteId}
+              equipamentos={equipamentos}
+              equipamentoIdsSelecionados={equipamentoIdsSelecionados}
+              loadingEquipamentos={loadingEquipamentos}
+              onChangeEquipamentos={setEquipamentosSelecionados}
+              onAdicionarEquipamento={adicionarNovoEquipamento}
+              titulo={
+                isAprovado
+                  ? 'Equipamentos Vinculados'
+                  : 'Equipamentos Vinculados (Opcional)'
+              }
+              andaresPermitidosIds={isAprovado ? andaresPermitidosIds : undefined}
+              desabilitarSelecao={isAprovado}
+            />
+          )}
 
-          <SecaoServicos
+          <SecaoServicosOrcamento
+            andares={andares}
             servicos={servicos}
             equipamentosSelecionados={equipamentosSelecionados}
-            osServicosSelecionados={orcamentoServicosSelecionados}
+            equipamentosDisponiveis={equipamentos}
+            clienteId={clienteId}
+            orcamentoServicosSelecionados={orcamentoServicosSelecionados}
             valorTotal={valorTotalServicos}
-            loadingServicos={loadingDados}
+            loading={loadingDados}
+            somenteLeitura={isAprovado}
+            errorMessage={
+              errors.orcamento_servicos?.message ||
+              errors.orcamento_servicos?.root?.message
+            }
             onChangeServicosEquipamento={setServicosPorEquipamento}
+            onChangeServicosAvulsosPorAndar={setServicosAvulsosPorAndar}
+            onAssociarEquipamento={associarEquipamentoAoServico}
             onAlterarQuantidade={atualizarQuantidadeServico}
+            onRemoverServico={removerServico}
           />
 
           <SecaoMateriais
             materiais={materiais}
             itens={materiaisSelecionados}
             loading={loadingDados}
+            somenteLeitura={isAprovado}
             onAdicionar={adicionarMaterial}
             onRemover={removerMaterial}
           />
 
           <CardColapsavel
-            titulo="5. Validade, Desconto e Condições"
+            titulo="Validade, Desconto e Condições"
             icone={<CalendarClock className="size-4 text-primary" />}
             resumo={`Status: ${statusAtual} • Desconto: ${formatarMoeda(descontoNumerico)}`}
             defaultOpenMobile={true}
@@ -185,6 +230,7 @@ export function OrcamentoModalForm({
                       shouldValidate: true,
                     })
                   }
+                  disabled={isAprovado}
                 >
                   <SelectTrigger id="orc-status">
                     <SelectValue placeholder="Selecione o status" />
@@ -204,6 +250,7 @@ export function OrcamentoModalForm({
                 <Input
                   id="orc-validade"
                   type="date"
+                  disabled={isAprovado}
                   {...register('data_validade')}
                 />
                 <FieldError errors={[errors.data_validade]} />
@@ -217,6 +264,7 @@ export function OrcamentoModalForm({
                   step="0.01"
                   min="0"
                   placeholder="0.00"
+                  disabled={isAprovado}
                   {...register('desconto')}
                 />
                 <FieldError errors={[errors.desconto]} />
@@ -232,6 +280,7 @@ export function OrcamentoModalForm({
                   id="orc-condicoes"
                   rows={3}
                   placeholder="Ex.: 50% na aprovação e 50% na conclusão..."
+                  disabled={isAprovado}
                   {...register('condicoes_pagamento')}
                 />
               </Field>
@@ -242,6 +291,7 @@ export function OrcamentoModalForm({
                   id="orc-observacao"
                   rows={3}
                   placeholder="Informações adicionais que aparecerão no PDF..."
+                  disabled={isAprovado}
                   {...register('observacao')}
                 />
               </Field>

@@ -181,10 +181,14 @@ async function gerarDocumentoPdfOrcamento(
     y += 2;
 
     const servicosRows = orcamento.servicos.map((srv) => {
-      const eq = equipamentosMap.get(Number(srv.equipamento_id));
+      const eq = srv.equipamento_id
+        ? equipamentosMap.get(Number(srv.equipamento_id))
+        : undefined;
       const eqTexto = eq
         ? `${eq.marca} ${eq.btus ? `${eq.btus} BTUs` : ''} (${eq.local_instalacao})`.trim()
-        : `Equipamento #${srv.equipamento_id}`;
+        : srv.equipamento_id
+          ? `Equipamento #${srv.equipamento_id}`
+          : 'Não informado';
       const andarTexto = srv.andar?.descricao || eq?.andar?.descricao || '-';
       const qtd = Number(srv.quantidade) || 1;
       const unitario = Number(srv.valor) || 0;

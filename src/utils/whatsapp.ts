@@ -21,11 +21,15 @@ function formatarMoedaWhatsApp(valor: string | number): string {
 }
 
 export function gerarLinkWhatsAppOrcamento(
-  telefone: string,
+  telefone: string | null | undefined,
   orcamento: Orcamento,
 ): string {
-  const digitos = limparTelefone(telefone);
-  const numeroCompleto = digitos.startsWith('55') ? digitos : `55${digitos}`;
+  const digitos = telefone ? limparTelefone(telefone) : '';
+  const numeroCompleto = digitos
+    ? digitos.startsWith('55')
+      ? digitos
+      : `55${digitos}`
+    : '';
   const nome = orcamento.cliente?.nome || 'cliente';
 
   const linhas: string[] = [
@@ -74,5 +78,7 @@ export function gerarLinkWhatsAppOrcamento(
     linhas.push(`Validade: ${validade}`);
   }
 
-  return `https://wa.me/${numeroCompleto}?text=${encodeURIComponent(linhas.join('\n'))}`;
+  return numeroCompleto
+    ? `https://wa.me/${numeroCompleto}?text=${encodeURIComponent(linhas.join('\n'))}`
+    : `https://wa.me/?text=${encodeURIComponent(linhas.join('\n'))}`;
 }

@@ -14,10 +14,12 @@ import {
   type OrcamentoServicoInput,
   type OrcamentoStatusEditavel,
 } from '@/src/types/orcamento';
+import type { Andar } from '@/src/types/andar';
 import type { Servico } from '@/src/types/servico';
 import type { Cliente } from '@/src/types/cliente';
 import type { Equipamento } from '@/src/types/equipamento';
 import type { Material, MaterialOrdemInput } from '@/src/types/material';
+import { getAndares } from '@/src/services/andares.service';
 import { getClientes } from '@/src/services/clientes.service';
 import { getServicos } from '@/src/services/servicos.service';
 import { getEquipamentosByCliente } from '@/src/services/equipamentos.service';
@@ -53,12 +55,14 @@ export function useOrcamentoForm({
   onSuccess,
 }: UseOrcamentoFormProps = {}) {
   const isEdicao = Boolean(orcamentoInicial?.id);
+  const isAprovado = orcamentoInicial?.status === 'aprovado';
 
   const [salvando, setSalvando] = useState(false);
   const [loadingDados, setLoadingDados] = useState(true);
   const [loadingEquipamentos, setLoadingEquipamentos] = useState(false);
 
   const [clientes, setClientes] = useState<Cliente[]>([]);
+  const [andares, setAndares] = useState<Andar[]>([]);
   const [servicos, setServicos] = useState<Servico[]>([]);
   const [equipamentos, setEquipamentos] = useState<Equipamento[]>([]);
   const [materiais, setMateriais] = useState<Material[]>([]);
@@ -95,7 +99,8 @@ export function useOrcamentoForm({
         Number(eq.equipamento_id ?? eq.id),
       ),
       orcamento_servicos: (orcamentoInicial?.servicos || []).map((srv) => ({
-        equipamento_id: Number(srv.equipamento_id),
+        id: srv.id,
+        equipamento_id: srv.equipamento_id ? Number(srv.equipamento_id) : null,
         valor_por_andar_id: Number(srv.valor_por_andar_id),
         quantidade: Number(srv.quantidade) || 1,
       })),
@@ -136,14 +141,17 @@ export function useOrcamentoForm({
     async function carregarApoio() {
       try {
         setLoadingDados(true);
-        const [clientesData, servicosData, materiaisData] = await Promise.all([
-          getClientes(),
-          getServicos(),
-          getMateriais(),
-        ]);
+        const [clientesData, andaresData, servicosData, materiaisData] =
+          await Promise.all([
+            getClientes(),
+            getAndares(),
+            getServicos(),
+            getMateriais(),
+          ]);
 
         if (ativo) {
           setClientes(clientesData);
+          setAndares(andaresData);
           setServicos(servicosData);
           setMateriais(materiaisData);
         }
@@ -177,11 +185,18 @@ export function useOrcamentoForm({
   const onClienteChange = useCallback(
     (novoClienteId: number) => {
       form.setValue('cliente_id', novoClienteId, { shouldValidate: true });
+      const atuais = form.getValues('orcamento_servicos') || [];
+      const servicosPreservados = isAprovado
+        ? atuais.map((s) => ({ ...s, equipamento_id: null }))
+        : atuais.filter((s) => !s.equipamento_id);
+
       if (!novoClienteId || novoClienteId <= 0) {
         setEquipamentos([]);
         form.setValue('endereco_id', 0);
         form.setValue('equipamento_ids', []);
-        form.setValue('orcamento_servicos', []);
+        form.setValue('orcamento_servicos', servicosPreservados, {
+          shouldValidate: true,
+        });
         return;
       }
 
@@ -195,9 +210,11 @@ export function useOrcamentoForm({
         form.setValue('endereco_id', 0);
       }
       form.setValue('equipamento_ids', []);
-      form.setValue('orcamento_servicos', []);
+      form.setValue('orcamento_servicos', servicosPreservados, {
+        shouldValidate: true,
+      });
     },
-    [form, clientes],
+    [form, clientes, isAprovado],
   );
 
   useEffect(() => {
@@ -210,7 +227,9 @@ export function useOrcamentoForm({
     async function buscarEquipamentos() {
       try {
         setLoadingEquipamentos(true);
-        const eqData = await getEquipamentosByCliente(clienteIdSelecionado);
+        const eqData = await getEquipamentosByCliente(
+          Number(clienteIdSelecionado),
+        );
         if (ativo) {
           setEquipamentos(eqData);
         }
@@ -263,17 +282,64 @@ export function useOrcamentoForm({
   const descontoNumerico = Math.max(0, Number(watchedDesconto) || 0);
   const valorTotalFinal = Math.max(0, subtotalBruto - descontoNumerico);
 
-  const adicionarMaterial = useCallback((item: MaterialOrdemInput) => {
-    setMateriaisSelecionados((atuais) => [...atuais, item]);
-  }, []);
+  const andaresPermitidosIds = useMemo(() => {
+    const ids = new Set<number>();
+    for (const item of orcamentoServicosSelecionados) {
+      let encontrado = false;
+      for (const srv of servicos) {
+        const vpa = srv.valores_por_andares?.find(
+          (v) => Number(v.id) === Number(item.valor_por_andar_id),
+        );
+        if (vpa) {
+          ids.add(Number(vpa.andar_id));
+          encontrado = true;
+          break;
+        }
+      }
+      if (!encontrado && item.id) {
+        const orig = orcamentoInicial?.servicos?.find(
+          (s) => Number(s.id) === Number(item.id),
+        );
+        if (orig?.andar?.id) {
+          ids.add(Number(orig.andar.id));
+        }
+      }
+    }
+    return Array.from(ids);
+  }, [orcamentoServicosSelecionados, servicos, orcamentoInicial?.servicos]);
 
-  const removerMaterial = useCallback((indice: number) => {
-    setMateriaisSelecionados((atuais) => atuais.filter((_, i) => i !== indice));
-  }, []);
+  const adicionarMaterial = useCallback(
+    (item: MaterialOrdemInput) => {
+      if (isAprovado) return;
+      setMateriaisSelecionados((atuais) => [...atuais, item]);
+    },
+    [isAprovado],
+  );
+
+  const removerMaterial = useCallback(
+    (indice: number) => {
+      if (isAprovado) return;
+      setMateriaisSelecionados((atuais) =>
+        atuais.filter((_, i) => i !== indice),
+      );
+    },
+    [isAprovado],
+  );
 
   const adicionarNovoEquipamento = useCallback(
     (novoEq: Equipamento) => {
       setEquipamentos((prev) => [novoEq, ...prev]);
+      if (isAprovado) {
+        if (
+          andaresPermitidosIds.length > 0 &&
+          !andaresPermitidosIds.includes(Number(novoEq.andar_id))
+        ) {
+          toast.warning(
+            'Equipamento cadastrado para o cliente, mas não compatível com os andares dos serviços deste orçamento.',
+          );
+        }
+        return;
+      }
       const idNum = Number(novoEq.id);
       const atuais = form.getValues('equipamento_ids') || [];
       if (!atuais.includes(idNum)) {
@@ -282,7 +348,7 @@ export function useOrcamentoForm({
         });
       }
     },
-    [form],
+    [form, isAprovado, andaresPermitidosIds],
   );
 
   const adicionarNovoCliente = useCallback(
@@ -304,7 +370,13 @@ export function useOrcamentoForm({
           form.setValue('endereco_id', 0);
         }
         form.setValue('equipamento_ids', []);
-        form.setValue('orcamento_servicos', []);
+        const atuais = form.getValues('orcamento_servicos') || [];
+        const servicosPreservados = isAprovado
+          ? atuais.map((s) => ({ ...s, equipamento_id: null }))
+          : atuais.filter((s) => !s.equipamento_id);
+        form.setValue('orcamento_servicos', servicosPreservados, {
+          shouldValidate: true,
+        });
         return;
       }
 
@@ -315,15 +387,37 @@ export function useOrcamentoForm({
         // Silencioso: lista mantida caso falhe
       }
     },
-    [form],
+    [form, isAprovado],
   );
 
   const setEquipamentosSelecionados = useCallback(
     (ids: number[]) => {
-      form.setValue('equipamento_ids', ids, { shouldValidate: true });
+      const idsPermitidos =
+        isAprovado && andaresPermitidosIds.length > 0
+          ? ids.filter((id) => {
+              const eq = equipamentos.find((e) => Number(e.id) === Number(id));
+              if (!eq) return true;
+              return andaresPermitidosIds.includes(Number(eq.andar_id));
+            })
+          : ids;
+
+      form.setValue('equipamento_ids', idsPermitidos, { shouldValidate: true });
       const servicosAtuais = form.getValues('orcamento_servicos') || [];
-      const filtrados = servicosAtuais.filter((s) =>
-        ids.includes(Number(s.equipamento_id)),
+      if (isAprovado) {
+        const atualizados = servicosAtuais.map((s) =>
+          s.equipamento_id && !idsPermitidos.includes(Number(s.equipamento_id))
+            ? { ...s, equipamento_id: null }
+            : s,
+        );
+        form.setValue('orcamento_servicos', atualizados, {
+          shouldValidate: true,
+        });
+        return;
+      }
+
+      const filtrados = servicosAtuais.filter(
+        (s) =>
+          !s.equipamento_id || idsPermitidos.includes(Number(s.equipamento_id)),
       );
       if (filtrados.length !== servicosAtuais.length) {
         form.setValue('orcamento_servicos', filtrados, {
@@ -331,7 +425,81 @@ export function useOrcamentoForm({
         });
       }
     },
-    [form],
+    [form, isAprovado, andaresPermitidosIds, equipamentos],
+  );
+
+  const associarEquipamentoAoServico = useCallback(
+    (indice: number, equipamentoId: number | null) => {
+      const atuais = form.getValues('orcamento_servicos') || [];
+      const alvo = atuais[indice];
+      if (!alvo) return;
+
+      const eqIdNormalizado =
+        equipamentoId && Number(equipamentoId) > 0
+          ? Number(equipamentoId)
+          : null;
+
+      if (eqIdNormalizado) {
+        const eq = equipamentos.find((e) => Number(e.id) === eqIdNormalizado);
+        let servicoAndarId: number | null = null;
+
+        for (const srv of servicos) {
+          const vpa = srv.valores_por_andares?.find(
+            (v) => Number(v.id) === Number(alvo.valor_por_andar_id),
+          );
+          if (vpa) {
+            servicoAndarId = Number(vpa.andar_id);
+            break;
+          }
+        }
+
+        if (!servicoAndarId && alvo.id) {
+          const orig = orcamentoInicial?.servicos?.find(
+            (s) => Number(s.id) === Number(alvo.id),
+          );
+          if (orig?.andar?.id) {
+            servicoAndarId = Number(orig.andar.id);
+          }
+        }
+
+        if (
+          eq &&
+          servicoAndarId &&
+          Number(eq.andar_id) !== Number(servicoAndarId)
+        ) {
+          toast.error(
+            'O equipamento selecionado não é compatível com o andar deste serviço.',
+          );
+          return;
+        }
+      }
+
+      const novos = atuais.map((item, idx) =>
+        idx === indice ? { ...item, equipamento_id: eqIdNormalizado } : item,
+      );
+      form.setValue('orcamento_servicos', novos, { shouldValidate: true });
+
+      if (isAprovado) {
+        const eqIdsSincronizados = Array.from(
+          new Set(
+            novos
+              .map((s) => Number(s.equipamento_id))
+              .filter((id) => Number.isFinite(id) && id > 0),
+          ),
+        );
+        form.setValue('equipamento_ids', eqIdsSincronizados, {
+          shouldValidate: true,
+        });
+      } else if (eqIdNormalizado) {
+        const atuaisEq = form.getValues('equipamento_ids') || [];
+        if (!atuaisEq.includes(eqIdNormalizado)) {
+          form.setValue('equipamento_ids', [...atuaisEq, eqIdNormalizado], {
+            shouldValidate: true,
+          });
+        }
+      }
+    },
+    [form, equipamentos, servicos, orcamentoInicial, isAprovado],
   );
 
   const setServicosPorEquipamento = useCallback(
@@ -366,54 +534,168 @@ export function useOrcamentoForm({
     [form],
   );
 
-  const atualizarQuantidadeServico = useCallback(
-    (equipamentoId: number, valorPorAndarId: number, quantidade: number) => {
-      const qtdValida = Math.max(1, Math.floor(quantidade) || 1);
+  const setServicosAvulsosPorAndar = useCallback(
+    (andarId: number, valorPorAndarIds: number[]) => {
+      const vpaIdsDoAndar = new Set<number>();
+      for (const servico of servicos) {
+        for (const vpa of servico.valores_por_andares || []) {
+          if (Number(vpa.andar_id) === andarId) {
+            vpaIdsDoAndar.add(Number(vpa.id));
+          }
+        }
+      }
+
       const atuais = form.getValues('orcamento_servicos') || [];
-      const novos = atuais.map((item) =>
-        Number(item.equipamento_id) === equipamentoId &&
-        Number(item.valor_por_andar_id) === valorPorAndarId
-          ? { ...item, quantidade: qtdValida }
-          : item,
+      const mantidos = atuais.filter(
+        (item) =>
+          Boolean(item.equipamento_id) ||
+          !vpaIdsDoAndar.has(Number(item.valor_por_andar_id)),
       );
+      const atuaisDoAndar = atuais.filter(
+        (item) =>
+          !item.equipamento_id &&
+          vpaIdsDoAndar.has(Number(item.valor_por_andar_id)),
+      );
+
+      const novosDoAndar = valorPorAndarIds.map((vpaId) => {
+        const existente = atuaisDoAndar.find(
+          (item) => Number(item.valor_por_andar_id) === vpaId,
+        );
+        return (
+          existente ?? {
+            equipamento_id: null,
+            valor_por_andar_id: vpaId,
+            quantidade: 1,
+          }
+        );
+      });
+
+      form.setValue('orcamento_servicos', [...mantidos, ...novosDoAndar], {
+        shouldValidate: true,
+      });
+    },
+    [form, servicos],
+  );
+
+  const atualizarQuantidadeServico = useCallback(
+    (
+      equipamentoId: number | null,
+      valorPorAndarId: number,
+      quantidade: number,
+    ) => {
+      const qtdValida = Math.max(1, Math.floor(quantidade) || 1);
+      const eqNormalizado = equipamentoId ? Number(equipamentoId) : null;
+      const atuais = form.getValues('orcamento_servicos') || [];
+      const novos = atuais.map((item) => {
+        const itemEq = item.equipamento_id ? Number(item.equipamento_id) : null;
+        return itemEq === eqNormalizado &&
+          Number(item.valor_por_andar_id) === valorPorAndarId
+          ? { ...item, quantidade: qtdValida }
+          : item;
+      });
+      form.setValue('orcamento_servicos', novos, { shouldValidate: true });
+    },
+    [form],
+  );
+
+  const removerServico = useCallback(
+    (equipamentoId: number | null, valorPorAndarId: number) => {
+      const eqNormalizado = equipamentoId ? Number(equipamentoId) : null;
+      const atuais = form.getValues('orcamento_servicos') || [];
+      const novos = atuais.filter((item) => {
+        const itemEq = item.equipamento_id ? Number(item.equipamento_id) : null;
+        return !(
+          itemEq === eqNormalizado &&
+          Number(item.valor_por_andar_id) === valorPorAndarId
+        );
+      });
       form.setValue('orcamento_servicos', novos, { shouldValidate: true });
     },
     [form],
   );
 
   const onSubmit = async (data: OrcamentoFormData) => {
-    if (
-      data.orcamento_servicos.length === 0 &&
-      materiaisSelecionados.length === 0
-    ) {
-      toast.error('Adicione pelo menos um serviço ou material ao orçamento.');
-      return;
-    }
+    const clienteIdPayload =
+      data.cliente_id && Number(data.cliente_id) > 0
+        ? Number(data.cliente_id)
+        : null;
+    const enderecoIdPayload =
+      clienteIdPayload && data.endereco_id && Number(data.endereco_id) > 0
+        ? Number(data.endereco_id)
+        : null;
 
     try {
       setSalvando(true);
 
       if (isEdicao && orcamentoInicial) {
+        if (isAprovado) {
+          const servicosAttributes: OrcamentoServicoInput[] =
+            data.orcamento_servicos
+              .filter((s) => Boolean(s.id))
+              .map((s) => ({
+                id: s.id,
+                equipamento_id: s.equipamento_id
+                  ? Number(s.equipamento_id)
+                  : null,
+                valor_por_andar_id: Number(s.valor_por_andar_id),
+                quantidade: Number(s.quantidade) || 1,
+              }));
+
+          const equipamentoIdsAprovado = clienteIdPayload
+            ? Array.from(
+                new Set(
+                  data.orcamento_servicos
+                    .map((s) => Number(s.equipamento_id))
+                    .filter((id) => Number.isFinite(id) && id > 0),
+                ),
+              )
+            : [];
+
+          const payloadUpdateAprovado: AtualizarOrcamentoPayload = {
+            orcamento: {
+              cliente_id: clienteIdPayload,
+              endereco_id: enderecoIdPayload,
+              equipamento_ids: equipamentoIdsAprovado,
+              orcamento_servicos_attributes: servicosAttributes,
+            },
+          };
+
+          await updateOrcamento(orcamentoInicial.id, payloadUpdateAprovado);
+          toast.success('Orçamento atualizado com sucesso!');
+          onSuccess?.();
+          return;
+        }
+
         // Diff de serviços para accepts_nested_attributes_for com allow_destroy
         const servicosOriginais = orcamentoInicial.servicos || [];
         const servicosAttributes: OrcamentoServicoInput[] = [];
+        const idsServicosMantidos = new Set<number>();
 
         for (const s of data.orcamento_servicos) {
-          const original = servicosOriginais.find(
-            (orig) =>
-              Number(orig.equipamento_id) === Number(s.equipamento_id) &&
-              Number(orig.valor_por_andar_id) === Number(s.valor_por_andar_id),
-          );
+          const sEq = s.equipamento_id ? Number(s.equipamento_id) : null;
+          const original = s.id
+            ? servicosOriginais.find((orig) => Number(orig.id) === Number(s.id))
+            : servicosOriginais.find((orig) => {
+                const origEq = orig.equipamento_id
+                  ? Number(orig.equipamento_id)
+                  : null;
+                return (
+                  origEq === sEq &&
+                  Number(orig.valor_por_andar_id) ===
+                    Number(s.valor_por_andar_id)
+                );
+              });
           if (original) {
+            idsServicosMantidos.add(original.id);
             servicosAttributes.push({
               id: original.id,
-              equipamento_id: Number(s.equipamento_id),
+              equipamento_id: sEq,
               valor_por_andar_id: Number(s.valor_por_andar_id),
               quantidade: Number(s.quantidade) || 1,
             });
           } else {
             servicosAttributes.push({
-              equipamento_id: Number(s.equipamento_id),
+              equipamento_id: sEq,
               valor_por_andar_id: Number(s.valor_por_andar_id),
               quantidade: Number(s.quantidade) || 1,
             });
@@ -421,12 +703,7 @@ export function useOrcamentoForm({
         }
 
         for (const orig of servicosOriginais) {
-          const aindaExiste = data.orcamento_servicos.some(
-            (s) =>
-              Number(s.equipamento_id) === Number(orig.equipamento_id) &&
-              Number(s.valor_por_andar_id) === Number(orig.valor_por_andar_id),
-          );
-          if (!aindaExiste) {
+          if (!idsServicosMantidos.has(orig.id)) {
             servicosAttributes.push({ id: orig.id, _destroy: true });
           }
         }
@@ -462,14 +739,16 @@ export function useOrcamentoForm({
 
         const payloadUpdate: AtualizarOrcamentoPayload = {
           orcamento: {
-            cliente_id: Number(data.cliente_id),
-            endereco_id: Number(data.endereco_id),
+            cliente_id: clienteIdPayload,
+            endereco_id: enderecoIdPayload,
             status: data.status,
             data_validade: data.data_validade || null,
             desconto: Number(data.desconto) || 0,
             condicoes_pagamento: data.condicoes_pagamento?.trim() || null,
             observacao: data.observacao?.trim() || null,
-            equipamento_ids: data.equipamento_ids.map(Number),
+            equipamento_ids: clienteIdPayload
+              ? data.equipamento_ids.map(Number)
+              : [],
             orcamento_servicos_attributes: servicosAttributes,
             orcamento_materiais_attributes: materiaisAttributes,
           },
@@ -480,16 +759,18 @@ export function useOrcamentoForm({
       } else {
         const payloadCreate: CriarOrcamentoPayload = {
           orcamento: {
-            cliente_id: Number(data.cliente_id),
-            endereco_id: Number(data.endereco_id),
+            cliente_id: clienteIdPayload,
+            endereco_id: enderecoIdPayload,
             status: data.status,
             data_validade: data.data_validade || undefined,
             desconto: Number(data.desconto) || 0,
             condicoes_pagamento: data.condicoes_pagamento?.trim() || undefined,
             observacao: data.observacao?.trim() || undefined,
-            equipamento_ids: data.equipamento_ids.map(Number),
+            equipamento_ids: clienteIdPayload
+              ? data.equipamento_ids.map(Number)
+              : [],
             orcamento_servicos_attributes: data.orcamento_servicos.map((s) => ({
-              equipamento_id: Number(s.equipamento_id),
+              equipamento_id: s.equipamento_id ? Number(s.equipamento_id) : null,
               valor_por_andar_id: Number(s.valor_por_andar_id),
               quantidade: Number(s.quantidade) || 1,
             })),
@@ -520,11 +801,13 @@ export function useOrcamentoForm({
   return {
     form,
     isEdicao,
+    isAprovado,
     salvando,
     loadingDados,
     loadingEquipamentos,
     clientes,
     clienteAtual,
+    andares,
     servicos,
     equipamentos,
     materiais,
@@ -533,6 +816,7 @@ export function useOrcamentoForm({
     removerMaterial,
     orcamentoServicosSelecionados,
     equipamentoIdsSelecionados,
+    andaresPermitidosIds,
     valorTotalServicos,
     valorTotalMateriais,
     subtotalBruto,
@@ -541,7 +825,10 @@ export function useOrcamentoForm({
     onClienteChange,
     setEquipamentosSelecionados,
     setServicosPorEquipamento,
+    setServicosAvulsosPorAndar,
+    associarEquipamentoAoServico,
     atualizarQuantidadeServico,
+    removerServico,
     adicionarNovoEquipamento,
     adicionarNovoCliente,
     onSubmit: form.handleSubmit(onSubmit),

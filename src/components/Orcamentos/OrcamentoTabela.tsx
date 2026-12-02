@@ -190,9 +190,15 @@ export function OrcamentoTabela({
 
                 <TableCell>
                   <div className="flex flex-col">
-                    <span className="font-medium text-foreground text-xs">
-                      {orcamento.cliente?.nome || '-'}
-                    </span>
+                    {orcamento.cliente?.nome ? (
+                      <span className="font-medium text-foreground text-xs">
+                        {orcamento.cliente.nome}
+                      </span>
+                    ) : (
+                      <span className="text-xs italic text-muted-foreground">
+                        Orçamento avulso
+                      </span>
+                    )}
                     {telefone && (
                       <span className="text-[11px] text-muted-foreground flex items-center gap-1">
                         <Phone className="h-2.5 w-2.5 shrink-0" />
@@ -244,23 +250,25 @@ export function OrcamentoTabela({
                       )}
                     </Button>
 
-                    {telefone && (
-                      <a
-                        href={gerarLinkWhatsAppOrcamento(telefone, orcamento)}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                    <a
+                      href={gerarLinkWhatsAppOrcamento(telefone, orcamento)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-8 text-muted-foreground hover:text-emerald-600"
+                        title={
+                          telefone
+                            ? 'Enviar via WhatsApp'
+                            : 'Compartilhar via WhatsApp'
+                        }
+                        aria-label="Enviar orçamento via WhatsApp"
                       >
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="size-8 text-muted-foreground hover:text-emerald-600"
-                          title="Enviar via WhatsApp"
-                          aria-label="Enviar orçamento via WhatsApp"
-                        >
-                          <MessageCircle className="size-4" />
-                        </Button>
-                      </a>
-                    )}
+                        <MessageCircle className="size-4" />
+                      </Button>
+                    </a>
 
                     {!isConvertido && (
                       <>

@@ -1,12 +1,9 @@
 import { z } from 'zod';
+import type { Andar } from './andar';
 import type { Cliente } from './cliente';
 import type { Endereco } from './endereco';
 import type { OsMaterialItem } from './material';
-import {
-  osServicoFormSchema,
-  type OsEquipamentoItem,
-  type OsServicoItem,
-} from './ordem';
+import type { OsEquipamentoItem, OsServicoItem } from './ordem';
 
 export type OrcamentoStatusEditavel =
   'rascunho' | 'enviado' | 'aprovado' | 'recusado' | 'expirado';
@@ -33,6 +30,11 @@ export const ORCAMENTO_STATUS_EDITAVEIS_OPTIONS: ReadonlyArray<{
   { value: 'expirado', label: 'Expirado' },
 ];
 
+export interface OrcamentoServicoItem extends Omit<OsServicoItem, 'equipamento_id'> {
+  equipamento_id: number | null;
+  andar?: Andar | null;
+}
+
 export interface Orcamento {
   id: number;
   numero_orcamento: string;
@@ -54,13 +56,13 @@ export interface Orcamento {
   cliente: Cliente | null;
   endereco: Endereco | null;
   equipamentos: OsEquipamentoItem[];
-  servicos: OsServicoItem[];
+  servicos: OrcamentoServicoItem[];
   materiais: OsMaterialItem[];
 }
 
 export interface OrcamentoServicoInput {
   id?: number;
-  equipamento_id?: number;
+  equipamento_id?: number | null;
   valor_por_andar_id?: number;
   quantidade?: number;
   _destroy?: boolean;
@@ -76,8 +78,8 @@ export interface OrcamentoMaterialInput {
 
 export interface CriarOrcamentoPayload {
   orcamento: {
-    cliente_id: number;
-    endereco_id: number;
+    cliente_id?: number | null;
+    endereco_id?: number | null;
     status?: OrcamentoStatusEditavel;
     data_validade?: string;
     desconto?: number;
@@ -91,8 +93,8 @@ export interface CriarOrcamentoPayload {
 
 export interface AtualizarOrcamentoPayload {
   orcamento: {
-    cliente_id?: number;
-    endereco_id?: number;
+    cliente_id?: number | null;
+    endereco_id?: number | null;
     status?: OrcamentoStatusEditavel;
     data_validade?: string | null;
     desconto?: number;
@@ -114,9 +116,22 @@ export interface ConverterOrcamentoPayload {
   user_ids?: number[];
 }
 
+export const orcamentoServicoFormSchema = z.object({
+  id: z.number().optional(),
+  equipamento_id: z.coerce.number().int().positive().nullable().optional(),
+  valor_por_andar_id: z.coerce
+    .number()
+    .min(1, 'Selecione o serviço e o andar'),
+  quantidade: z.coerce.number().int().min(1),
+});
+
+export type OrcamentoServicoFormItem = z.infer<
+  typeof orcamentoServicoFormSchema
+>;
+
 export const orcamentoFormSchema = z.object({
-  cliente_id: z.coerce.number().min(1, 'Selecione um cliente'),
-  endereco_id: z.coerce.number().min(1, 'Selecione o endereço de atendimento'),
+  cliente_id: z.coerce.number().int().min(0).optional().nullable(),
+  endereco_id: z.coerce.number().int().min(0).optional().nullable(),
   status: z
     .enum(['rascunho', 'enviado', 'aprovado', 'recusado', 'expirado'])
     .default('rascunho'),
@@ -128,7 +143,9 @@ export const orcamentoFormSchema = z.object({
   condicoes_pagamento: z.string().optional(),
   observacao: z.string().optional(),
   equipamento_ids: z.array(z.number()),
-  orcamento_servicos: z.array(osServicoFormSchema),
+  orcamento_servicos: z
+    .array(orcamentoServicoFormSchema)
+    .min(1, 'Adicione pelo menos um serviço ao orçamento'),
 });
 
 export type OrcamentoFormData = z.infer<typeof orcamentoFormSchema>;

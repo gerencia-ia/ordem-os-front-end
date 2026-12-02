@@ -17,6 +17,7 @@ interface SecaoMateriaisProps {
   materiais: Material[];
   itens: MaterialOrdemInput[];
   loading: boolean;
+  somenteLeitura?: boolean;
   onAdicionar: (item: MaterialOrdemInput) => void;
   onRemover: (indice: number) => void;
 }
@@ -31,6 +32,7 @@ export function SecaoMateriais({
   materiais,
   itens,
   loading,
+  somenteLeitura = false,
   onAdicionar,
   onRemover,
 }: SecaoMateriaisProps) {
@@ -120,65 +122,67 @@ export function SecaoMateriais({
       className="bg-card/40 border-border/70"
       contentClassName="flex flex-col gap-4"
     >
-      <FieldGroup className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1.2fr)_130px_auto] lg:items-end">
-        <Field>
-          <FieldLabel htmlFor="os-material-catalogo">
-            Material do catálogo
-          </FieldLabel>
-          <ComboboxSingle
-            id="os-material-catalogo"
-            options={materialOptions}
-            value={materialId}
-            onValueChange={selecionar}
-            placeholder="Selecione ou lance avulso"
-            searchPlaceholder="Buscar material..."
-            emptyMessage="Nenhum material encontrado."
-            disabled={loading}
-          />
-        </Field>
+      {!somenteLeitura && (
+        <FieldGroup className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1.2fr)_130px_auto] lg:items-end">
+          <Field>
+            <FieldLabel htmlFor="os-material-catalogo">
+              Material do catálogo
+            </FieldLabel>
+            <ComboboxSingle
+              id="os-material-catalogo"
+              options={materialOptions}
+              value={materialId}
+              onValueChange={selecionar}
+              placeholder="Selecione ou lance avulso"
+              searchPlaceholder="Buscar material..."
+              emptyMessage="Nenhum material encontrado."
+              disabled={loading}
+            />
+          </Field>
 
-        <Field>
-          <FieldLabel htmlFor="os-material-nome">Nome do material</FieldLabel>
-          <Input
-            id="os-material-nome"
-            value={nome}
-            onChange={(event) => setNome(event.target.value)}
-            placeholder="Ex.: Tubulação de cobre"
-          />
-        </Field>
+          <Field>
+            <FieldLabel htmlFor="os-material-nome">Nome do material</FieldLabel>
+            <Input
+              id="os-material-nome"
+              value={nome}
+              onChange={(event) => setNome(event.target.value)}
+              placeholder="Ex.: Tubulação de cobre"
+            />
+          </Field>
 
-        <Field>
-          <FieldLabel htmlFor="os-material-valor">Valor (R$)</FieldLabel>
-          <Input
-            id="os-material-valor"
-            type="number"
-            inputMode="decimal"
-            min="0"
-            step="0.01"
-            value={valor}
-            onChange={(event) => setValor(event.target.value)}
-            placeholder="0,00"
-          />
-        </Field>
+          <Field>
+            <FieldLabel htmlFor="os-material-valor">Valor (R$)</FieldLabel>
+            <Input
+              id="os-material-valor"
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="0.01"
+              value={valor}
+              onChange={(event) => setValor(event.target.value)}
+              placeholder="0,00"
+            />
+          </Field>
 
-        <Button
-          type="button"
-          variant="outline"
-          onClick={adicionar}
-          disabled={
-            !nome.trim() ||
-            valor.trim() === '' ||
-            !Number.isFinite(Number(valor)) ||
-            Number(valor) < 0
-          }
-          className="w-full gap-1.5 sm:col-span-2 lg:col-span-1 lg:w-auto"
-        >
-          <Plus data-icon="inline-start" />
-          Adicionar
-        </Button>
-      </FieldGroup>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={adicionar}
+            disabled={
+              !nome.trim() ||
+              valor.trim() === '' ||
+              !Number.isFinite(Number(valor)) ||
+              Number(valor) < 0
+            }
+            className="w-full gap-1.5 sm:col-span-2 lg:col-span-1 lg:w-auto"
+          >
+            <Plus data-icon="inline-start" />
+            Adicionar
+          </Button>
+        </FieldGroup>
+      )}
 
-      {loading && (
+      {!somenteLeitura && loading && (
         <p className="text-muted-foreground text-xs">
           Carregando catálogo de materiais...
         </p>
@@ -204,24 +208,27 @@ export function SecaoMateriais({
                 <span className="text-sm font-medium tabular-nums">
                   {formatarMoeda(Number(item.valor))}
                 </span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  className="text-destructive"
-                  onClick={() => onRemover(index)}
-                  aria-label={`Remover ${item.nome_material}`}
-                >
-                  <Trash2 className="size-4" />
-                </Button>
+                {!somenteLeitura && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    className="text-destructive"
+                    onClick={() => onRemover(index)}
+                    aria-label={`Remover ${item.nome_material}`}
+                  >
+                    <Trash2 className="size-4" />
+                  </Button>
+                )}
               </div>
             </div>
           ))}
         </div>
       ) : (
         <p className="text-muted-foreground text-xs">
-          Você pode selecionar um material cadastrado ou lançar qualquer
-          material avulso.
+          {somenteLeitura
+            ? 'Nenhum material incluído neste orçamento.'
+            : 'Você pode selecionar um material cadastrado ou lançar qualquer material avulso.'}
         </p>
       )}
     </CardColapsavel>
