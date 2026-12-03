@@ -12,7 +12,6 @@ import {
   type OrcamentoFormData,
   type OrcamentoMaterialInput,
   type OrcamentoServicoInput,
-  type OrcamentoStatusEditavel,
 } from '@/src/types/orcamento';
 import type { Andar } from '@/src/types/andar';
 import type { Servico } from '@/src/types/servico';
@@ -77,17 +76,11 @@ export function useOrcamentoForm({
     })),
   );
 
-  const statusInicial: OrcamentoStatusEditavel =
-    orcamentoInicial?.status && orcamentoInicial.status !== 'convertido'
-      ? orcamentoInicial.status
-      : 'rascunho';
-
   const form = useForm<OrcamentoFormData>({
     resolver: zodResolver(orcamentoFormSchema),
     defaultValues: {
       cliente_id: orcamentoInicial?.cliente?.id ?? 0,
       endereco_id: orcamentoInicial?.endereco?.id ?? 0,
-      status: statusInicial,
       data_validade: orcamentoInicial
         ? normalizarDataInput(orcamentoInicial.data_validade)
         : calcularDataValidadePadrao(),
@@ -741,7 +734,6 @@ export function useOrcamentoForm({
           orcamento: {
             cliente_id: clienteIdPayload,
             endereco_id: enderecoIdPayload,
-            status: data.status,
             data_validade: data.data_validade || null,
             desconto: Number(data.desconto) || 0,
             condicoes_pagamento: data.condicoes_pagamento?.trim() || null,
@@ -761,7 +753,7 @@ export function useOrcamentoForm({
           orcamento: {
             cliente_id: clienteIdPayload,
             endereco_id: enderecoIdPayload,
-            status: data.status,
+            status: 'rascunho',
             data_validade: data.data_validade || undefined,
             desconto: Number(data.desconto) || 0,
             condicoes_pagamento: data.condicoes_pagamento?.trim() || undefined,
@@ -770,7 +762,9 @@ export function useOrcamentoForm({
               ? data.equipamento_ids.map(Number)
               : [],
             orcamento_servicos_attributes: data.orcamento_servicos.map((s) => ({
-              equipamento_id: s.equipamento_id ? Number(s.equipamento_id) : null,
+              equipamento_id: s.equipamento_id
+                ? Number(s.equipamento_id)
+                : null,
               valor_por_andar_id: Number(s.valor_por_andar_id),
               quantidade: Number(s.quantidade) || 1,
             })),

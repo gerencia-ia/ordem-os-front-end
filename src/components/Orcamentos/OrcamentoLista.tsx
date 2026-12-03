@@ -30,6 +30,7 @@ export function OrcamentoLista() {
     limparFiltros,
     recarregar,
     excluirOrcamento,
+    alterarStatusOrcamento,
   } = useOrcamentos();
 
   const [modalFormAberto, setModalFormAberto] = useState(false);
@@ -150,6 +151,7 @@ export function OrcamentoLista() {
             loading={loading}
             onEditar={abrirEdicao}
             onExcluir={(orcamento) => setOrcamentoParaExclusao(orcamento)}
+            onAlterarStatus={alterarStatusOrcamento}
             onLimparFiltros={limparFiltros}
           />
         </CardContent>

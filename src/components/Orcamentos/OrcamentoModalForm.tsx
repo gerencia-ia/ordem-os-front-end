@@ -11,13 +11,6 @@ import { Button } from '@/src/components/Ui/button';
 import { Input } from '@/src/components/Ui/input';
 import { Textarea } from '@/src/components/Ui/textarea';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/src/components/Ui/select';
-import {
   Field,
   FieldError,
   FieldGroup,
@@ -25,16 +18,18 @@ import {
 } from '@/src/components/Ui/field';
 import { Spinner } from '@/src/components/Ui/spinner';
 import { useOrcamentoForm } from '@/src/hooks/useOrcamentoForm';
-import {
-  ORCAMENTO_STATUS_EDITAVEIS_OPTIONS,
-  type Orcamento,
-  type OrcamentoStatusEditavel,
-} from '@/src/types/orcamento';
+import type { Orcamento } from '@/src/types/orcamento';
 import { SecaoClienteEndereco } from '@/src/components/Ordens/formulario/SecaoClienteEndereco';
 import { SecaoEquipamentos } from '@/src/components/Ordens/formulario/SecaoEquipamentos';
 import { SecaoServicosOrcamento } from './formulario/SecaoServicosOrcamento';
 import { SecaoMateriais } from '@/src/components/Ordens/formulario/SecaoMateriais';
-import { CalendarClock, FileText, Lock, Pencil, PlusCircle } from 'lucide-react';
+import {
+  CalendarClock,
+  FileText,
+  Lock,
+  Pencil,
+  PlusCircle,
+} from 'lucide-react';
 
 interface OrcamentoModalFormProps {
   aberto: boolean;
@@ -99,12 +94,11 @@ export function OrcamentoModalForm({
   const {
     register,
     watch,
-    setValue,
     formState: { errors },
   } = form;
 
   const clienteId = Number(watch('cliente_id')) || 0;
-  const statusAtual = watch('status');
+  const dataValidadeAtual = watch('data_validade');
   const equipamentosSelecionados = equipamentos.filter((eq) =>
     equipamentoIdsSelecionados.includes(Number(eq.id)),
   );
@@ -176,7 +170,9 @@ export function OrcamentoModalForm({
                   ? 'Equipamentos Vinculados'
                   : 'Equipamentos Vinculados (Opcional)'
               }
-              andaresPermitidosIds={isAprovado ? andaresPermitidosIds : undefined}
+              andaresPermitidosIds={
+                isAprovado ? andaresPermitidosIds : undefined
+              }
               desabilitarSelecao={isAprovado}
             />
           )}
@@ -207,6 +203,9 @@ export function OrcamentoModalForm({
             itens={materiaisSelecionados}
             loading={loadingDados}
             somenteLeitura={isAprovado}
+            titulo={
+              isAprovado ? 'Materiais e Peças' : 'Materiais e Peças (Opcional)'
+            }
             onAdicionar={adicionarMaterial}
             onRemover={removerMaterial}
           />
@@ -214,37 +213,13 @@ export function OrcamentoModalForm({
           <CardColapsavel
             titulo="Validade, Desconto e Condições"
             icone={<CalendarClock className="size-4 text-primary" />}
-            resumo={`Status: ${statusAtual} • Desconto: ${formatarMoeda(descontoNumerico)}`}
+            resumo={`Desconto: ${formatarMoeda(descontoNumerico)}${dataValidadeAtual ? ` • Validade: ${dataValidadeAtual.split('-').reverse().join('/')}` : ''}`}
             defaultOpenMobile={true}
             hasError={Boolean(errors.desconto || errors.data_validade)}
             className="bg-card/40 border-border/70"
             contentClassName="flex flex-col gap-4"
           >
-            <FieldGroup className="grid grid-cols-1 gap-4 md:grid-cols-3">
-              <Field>
-                <FieldLabel htmlFor="orc-status">Status</FieldLabel>
-                <Select
-                  value={statusAtual}
-                  onValueChange={(val) =>
-                    setValue('status', val as OrcamentoStatusEditavel, {
-                      shouldValidate: true,
-                    })
-                  }
-                  disabled={isAprovado}
-                >
-                  <SelectTrigger id="orc-status">
-                    <SelectValue placeholder="Selecione o status" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {ORCAMENTO_STATUS_EDITAVEIS_OPTIONS.map((opt) => (
-                      <SelectItem key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-
+            <FieldGroup className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <Field data-invalid={Boolean(errors.data_validade)}>
                 <FieldLabel htmlFor="orc-validade">Data de Validade</FieldLabel>
                 <Input

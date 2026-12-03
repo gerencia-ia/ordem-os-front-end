@@ -22,7 +22,15 @@ import type { Equipamento } from '@/src/types/equipamento';
 import type { OrcamentoServicoFormItem } from '@/src/types/orcamento';
 import type { Servico } from '@/src/types/servico';
 import { formatarDuracaoHHMM } from '@/src/utils/date';
-import { AlertTriangle, Cpu, Layers, Minus, Plus, Trash2, Wrench } from 'lucide-react';
+import {
+  AlertTriangle,
+  Cpu,
+  Layers,
+  Minus,
+  Plus,
+  Trash2,
+  Wrench,
+} from 'lucide-react';
 
 interface SecaoServicosOrcamentoProps {
   andares: Andar[];
@@ -92,7 +100,12 @@ export function SecaoServicosOrcamento({
   const vpaLookup = useMemo(() => {
     const mapa = new Map<
       number,
-      { servico: Servico; valor: number; andarId: number; andarDescricao: string }
+      {
+        servico: Servico;
+        valor: number;
+        andarId: number;
+        andarDescricao: string;
+      }
     >();
     const andaresMap = new Map(andares.map((a) => [Number(a.id), a.descricao]));
 
@@ -323,9 +336,7 @@ export function SecaoServicosOrcamento({
                     <div className="flex flex-wrap items-center gap-2 text-xs">
                       <Cpu className="size-3.5 shrink-0 text-primary" />
                       <span className="font-semibold">{eq.marca}</span>
-                      <span className="text-muted-foreground">
-                        ({eq.btus})
-                      </span>
+                      <span className="text-muted-foreground">({eq.btus})</span>
                       <span className="text-muted-foreground">
                         • {eq.local_instalacao}
                       </span>
@@ -385,11 +396,7 @@ export function SecaoServicosOrcamento({
                                     size="icon-sm"
                                     className="size-7 rounded-none"
                                     onClick={() =>
-                                      onAlterarQuantidade(
-                                        eqId,
-                                        vpaId,
-                                        qtd - 1,
-                                      )
+                                      onAlterarQuantidade(eqId, vpaId, qtd - 1)
                                     }
                                     disabled={qtd <= 1}
                                     aria-label="Diminuir quantidade"
@@ -405,11 +412,7 @@ export function SecaoServicosOrcamento({
                                     size="icon-sm"
                                     className="size-7 rounded-none"
                                     onClick={() =>
-                                      onAlterarQuantidade(
-                                        eqId,
-                                        vpaId,
-                                        qtd + 1,
-                                      )
+                                      onAlterarQuantidade(eqId, vpaId, qtd + 1)
                                     }
                                     aria-label="Aumentar quantidade"
                                   >
@@ -444,7 +447,8 @@ export function SecaoServicosOrcamento({
           )}
 
           {/* Bloco 2: Seleção direta por Andar (sem equipamento) */}
-          {(equipamentosSelecionados.length === 0 || itensAvulsos.length > 0) && (
+          {(equipamentosSelecionados.length === 0 ||
+            itensAvulsos.length > 0) && (
             <div className="border-border/70 bg-background/60 flex flex-col gap-3 rounded-lg border p-3">
               {equipamentosSelecionados.length > 0 && (
                 <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
