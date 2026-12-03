@@ -461,13 +461,18 @@ export function useOrdemDetalhe(ordemId: string | number) {
 
   const selecionarMaterial = (id: string) => {
     setMaterialIdInput(id);
+    if (id === 'avulso' || !id) {
+      setMaterialNomeInput('');
+      setMaterialValorInput('');
+      return;
+    }
     const material = materiaisDisponiveis.find(
       (item) => String(item.id) === id,
     );
     setMaterialNomeInput(material?.nome ?? '');
     setMaterialValorInput(
       material?.valor_referencia == null
-        ? ''
+        ? '0'
         : String(material.valor_referencia),
     );
   };

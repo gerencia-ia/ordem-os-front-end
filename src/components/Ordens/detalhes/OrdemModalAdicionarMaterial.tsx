@@ -15,6 +15,7 @@ import {
   type ComboboxOption,
 } from '@/src/components/Ui/combobox';
 import { Spinner } from '@/src/components/Ui/spinner';
+import { Badge } from '@/src/components/Ui/badge';
 import type { Material } from '@/src/types/material';
 
 interface Props {
@@ -52,6 +53,12 @@ export function OrdemModalAdicionarMaterial({
   onSalvar,
   salvando,
 }: Props) {
+  const materialSelecionado = useMemo(
+    () => materiais.find((m) => String(m.id) === materialId),
+    [materiais, materialId],
+  );
+  const isCatalogo = materialId !== 'avulso' && Boolean(materialSelecionado);
+
   const materialOptions: ComboboxOption[] = useMemo(
     () => [
       {
@@ -62,10 +69,7 @@ export function OrdemModalAdicionarMaterial({
       ...materiais.map((m) => ({
         value: String(m.id),
         label: m.nome,
-        meta:
-          m.valor_referencia != null
-            ? formatarMoeda(Number(m.valor_referencia))
-            : undefined,
+        meta: formatarMoeda(Number(m.valor_referencia ?? 0)),
       })),
     ],
     [materiais],
@@ -75,7 +79,7 @@ export function OrdemModalAdicionarMaterial({
     <ModalFormulario open={open} onOpenChange={onOpenChange} tamanho="md">
       <ModalFormularioHeader
         title="Lançar material na OS"
-        description="Selecione um item do catálogo ou informe um material avulso. O valor vale para esta ordem."
+        description="Selecione um item do catálogo ou informe um material avulso."
       />
 
       <ModalFormularioBody>
@@ -96,33 +100,58 @@ export function OrdemModalAdicionarMaterial({
             />
           </Field>
 
-          <Field>
-            <FieldLabel htmlFor="material-os-nome">Nome</FieldLabel>
-            <Input
-              id="material-os-nome"
-              value={nome}
-              onChange={(event) => onNomeChange(event.target.value)}
-              placeholder="Nome do material"
-              disabled={salvando}
-            />
-          </Field>
+          {isCatalogo && materialSelecionado ? (
+            <div className="rounded-md border bg-muted/40 p-3 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="truncate text-sm font-medium">
+                    {materialSelecionado.nome}
+                  </span>
+                  <Badge variant="outline" className="text-[10px] shrink-0">
+                    Catálogo
+                  </Badge>
+                </div>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Nome e valor definidos pelo catálogo
+                </p>
+              </div>
+              <span className="text-sm font-semibold tabular-nums shrink-0">
+                {formatarMoeda(
+                  Number(materialSelecionado.valor_referencia ?? 0),
+                )}
+              </span>
+            </div>
+          ) : (
+            <>
+              <Field>
+                <FieldLabel htmlFor="material-os-nome">Nome</FieldLabel>
+                <Input
+                  id="material-os-nome"
+                  value={nome}
+                  onChange={(event) => onNomeChange(event.target.value)}
+                  placeholder="Nome do material"
+                  disabled={salvando}
+                />
+              </Field>
 
-          <Field>
-            <FieldLabel htmlFor="material-os-valor">
-              Valor lançado (R$)
-            </FieldLabel>
-            <Input
-              id="material-os-valor"
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="0.01"
-              value={valor}
-              onChange={(event) => onValorChange(event.target.value)}
-              placeholder="0,00"
-              disabled={salvando}
-            />
-          </Field>
+              <Field>
+                <FieldLabel htmlFor="material-os-valor">
+                  Valor lançado (R$)
+                </FieldLabel>
+                <Input
+                  id="material-os-valor"
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="0.01"
+                  value={valor}
+                  onChange={(event) => onValorChange(event.target.value)}
+                  placeholder="0,00"
+                  disabled={salvando}
+                />
+              </Field>
+            </>
+          )}
         </FieldGroup>
       </ModalFormularioBody>
 
@@ -148,7 +177,7 @@ export function OrdemModalAdicionarMaterial({
           }
         >
           {salvando && <Spinner data-icon="inline-start" />}
-          {salvando ? 'Adicionando...' : 'Adicionar material'}
+          {salvando ? 'Incluindo...' : 'Incluir na OS'}
         </Button>
       </ModalFormularioFooter>
     </ModalFormulario>
