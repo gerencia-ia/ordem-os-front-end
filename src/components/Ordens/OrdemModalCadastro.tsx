@@ -43,7 +43,6 @@ export function OrdemModalCadastro({
     clienteAtual,
     tecnicos,
     servicos,
-    statusList,
     prioridadesList,
     equipamentos,
     osServicosSelecionados,
@@ -126,7 +125,6 @@ export function OrdemModalCadastro({
 
           <SecaoAgendamentoEquipe
             form={form}
-            statusList={statusList}
             prioridadesList={prioridadesList}
             tecnicos={tecnicos}
             tecnicoIdsSelecionados={tecnicoIdsSelecionados}

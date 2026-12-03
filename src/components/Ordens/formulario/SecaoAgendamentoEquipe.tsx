@@ -23,13 +23,12 @@ import {
   type ComboboxOption,
 } from '@/src/components/Ui/combobox';
 import type { UseFormReturn } from 'react-hook-form';
-import type { CriarOrdemFormData, Status, Prioridade } from '@/src/types/ordem';
+import type { CriarOrdemFormData, Prioridade } from '@/src/types/ordem';
 import type { Usuario } from '@/src/types/usuario';
 import { Clock, UserCheck } from 'lucide-react';
 
 interface SecaoAgendamentoEquipeProps {
   form: UseFormReturn<CriarOrdemFormData>;
-  statusList: Status[];
   prioridadesList: Prioridade[];
   tecnicos: Usuario[];
   tecnicoIdsSelecionados: number[];
@@ -39,7 +38,6 @@ interface SecaoAgendamentoEquipeProps {
 
 export function SecaoAgendamentoEquipe({
   form,
-  statusList,
   prioridadesList,
   tecnicos,
   tecnicoIdsSelecionados,
@@ -53,7 +51,6 @@ export function SecaoAgendamentoEquipe({
     formState: { errors },
   } = form;
 
-  const statusId = watch('status_id');
   const prioridadeId = watch('prioridade_id');
 
   const tecnicosOptions: ComboboxOption[] = useMemo(
@@ -77,42 +74,11 @@ export function SecaoAgendamentoEquipe({
       icone={<Clock className="size-4 text-primary" />}
       resumo={`${tecnicoIdsSelecionados.length} técnico(s)`}
       defaultOpenMobile={false}
-      hasError={Boolean(errors.status_id || errors.prioridade_id)}
+      hasError={Boolean(errors.prioridade_id)}
       className="bg-card/40 border-border/70"
       contentClassName="flex flex-col gap-4"
     >
-      <FieldGroup className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Field data-invalid={Boolean(errors.status_id)}>
-          <FieldLabel htmlFor="os-status">
-            Status Inicial <span className="text-destructive">*</span>
-          </FieldLabel>
-          <Select
-            value={statusId ? String(statusId) : ''}
-            onValueChange={(val) => {
-              setValue('status_id', Number(val), { shouldValidate: true });
-            }}
-            disabled={loadingDados}
-          >
-            <SelectTrigger
-              id="os-status"
-              className="w-full"
-              aria-invalid={Boolean(errors.status_id)}
-            >
-              <SelectValue placeholder="Selecione o status" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {statusList.map((st) => (
-                  <SelectItem key={st.id} value={String(st.id)}>
-                    {st.nome}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-          <FieldError errors={[errors.status_id]} />
-        </Field>
-
+      <FieldGroup className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field data-invalid={Boolean(errors.prioridade_id)}>
           <FieldLabel htmlFor="os-prioridade">
             Prioridade <span className="text-destructive">*</span>

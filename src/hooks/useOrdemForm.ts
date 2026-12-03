@@ -5,6 +5,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@/src/lib/zod-resolver';
 import {
   criarOrdemFormSchema,
+  resolverStatusIdPorNome,
   type CriarOrdemFormData,
   type CriarOrdemServicoPayload,
   type Status,
@@ -51,7 +52,6 @@ export function useOrdemForm({ onSuccess }: UseOrdemFormProps = {}) {
     defaultValues: {
       cliente_id: 0,
       endereco_id: 0,
-      status_id: 0,
       prioridade_id: 0,
       data_agendamento: '',
       data_vencimento: '',
@@ -135,10 +135,7 @@ export function useOrdemForm({ onSuccess }: UseOrdemFormProps = {}) {
           setPrioridadesList(prioridadesData);
           setMateriais(materiaisData);
 
-          // Pré-seleciona primeiro status e prioridade se existirem
-          if (statusData.length > 0) {
-            form.setValue('status_id', Number(statusData[0].id));
-          }
+          // Pré-seleciona primeira prioridade se existir
           if (prioridadesData.length > 0) {
             form.setValue('prioridade_id', Number(prioridadesData[0].id));
           }
@@ -468,7 +465,7 @@ export function useOrdemForm({ onSuccess }: UseOrdemFormProps = {}) {
           })),
           descricao: data.descricao?.trim() || undefined,
           observacao: data.observacao?.trim() || undefined,
-          status_id: Number(data.status_id),
+          status_id: resolverStatusIdPorNome(statusList, 'nao_iniciada'),
           prioridade_id: Number(data.prioridade_id),
           data_agendamento: data.data_agendamento || undefined,
           data_vencimento: data.data_vencimento || undefined,
