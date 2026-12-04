@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useOrdemDetalhe } from '@/src/hooks/useOrdemDetalhe';
 import { usePermissions } from '@/src/hooks/usePermissions';
 import { Button } from '@/src/components/Ui/button';
@@ -34,6 +35,7 @@ export function OrdemDetalhe({ ordemId }: OrdemDetalheProps) {
     ordem,
     loading,
     error,
+    acessoNegado,
     acaoLoading,
     recarregar,
     statusList,
@@ -149,12 +151,14 @@ export function OrdemDetalhe({ ordemId }: OrdemDetalheProps) {
     : false;
   const podeEditarOrdem = perfil ? pode.editarOrdem(perfil) : false;
 
-  if (loading) {
+  if (loading || acessoNegado) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[50vh] gap-3">
         <Loader2 className="size-8 animate-spin text-primary" />
         <p className="text-sm text-muted-foreground">
-          Carregando dados da ordem de serviço...
+          {acessoNegado
+            ? 'Redirecionando para suas ordens de serviço...'
+            : 'Carregando dados da ordem de serviço...'}
         </p>
       </div>
     );
@@ -169,14 +173,19 @@ export function OrdemDetalhe({ ordemId }: OrdemDetalheProps) {
           {error ||
             'Não foi possível carregar os detalhes desta ordem de serviço.'}
         </p>
-        <Button
-          onClick={() => void recarregar()}
-          variant="outline"
-          className="gap-2"
-        >
-          <RefreshCw className="size-4" />
-          Tentar novamente
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button asChild variant="default">
+            <Link href="/ordens">Voltar para Ordens</Link>
+          </Button>
+          <Button
+            onClick={() => void recarregar()}
+            variant="outline"
+            className="gap-2"
+          >
+            <RefreshCw className="size-4" />
+            Tentar novamente
+          </Button>
+        </div>
       </div>
     );
   }

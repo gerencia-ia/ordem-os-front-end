@@ -1,6 +1,7 @@
 'use client';
 
-import { Bell, LogOut, Menu, Moon, Sun, User } from 'lucide-react';
+import { LogOut, Menu, Moon, Sun, User } from 'lucide-react';
+import { NotificacoesPopover } from '@/src/components/Notificacoes/NotificacoesPopover';
 import { Button } from '@/src/components/Ui/button';
 import {
   DropdownMenu,
@@ -50,9 +51,7 @@ export function BarraNavegacao({ onMenuToggle }: BarraNavegacaoProps) {
       </div>
 
       <div className="flex items-center gap-2">
-        <Button variant="ghost" size="icon">
-          <Bell className="h-5 w-5" />
-        </Button>
+        <NotificacoesPopover />
 
         <Button
           variant="ghost"

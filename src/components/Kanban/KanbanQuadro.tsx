@@ -1,6 +1,7 @@
 'use client';
 
 import { useKanban } from '@/src/hooks/useKanban';
+import { usePermissions } from '@/src/hooks/usePermissions';
 import { KanbanFiltros } from './KanbanFiltros';
 import { KanbanColuna } from './KanbanColuna';
 import { OrdemModalCadastro } from '@/src/components/Ordens/OrdemModalCadastro';
@@ -77,6 +78,9 @@ function pertenceAoStatus(
 }
 
 export function KanbanQuadro() {
+  const { perfil, pode } = usePermissions();
+  const podeCriarOrdem = perfil ? pode.criarOrdem(perfil) : false;
+
   const {
     ordens,
     colunasStatus,
@@ -191,17 +195,19 @@ export function KanbanQuadro() {
         </div>
       )}
 
-      {/* Modal de Criação de OS integrado */}
-      <OrdemModalCadastro
-        aberto={modalCriarAberta}
-        onOpenChange={(aberto) => {
-          if (!aberto) fecharModalCriar();
-        }}
-        onSucesso={() => {
-          fecharModalCriar();
-          void recarregar();
-        }}
-      />
+      {/* Modal de Criação de OS integrado - montagem sob demanda */}
+      {podeCriarOrdem && modalCriarAberta && (
+        <OrdemModalCadastro
+          aberto={modalCriarAberta}
+          onOpenChange={(aberto) => {
+            if (!aberto) fecharModalCriar();
+          }}
+          onSucesso={() => {
+            fecharModalCriar();
+            void recarregar();
+          }}
+        />
+      )}
     </div>
   );
 }

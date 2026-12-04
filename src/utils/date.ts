@@ -72,3 +72,44 @@ export function formatarParaInputDateTimeLocal(
     return '';
   }
 }
+
+/**
+ * Formata uma data no padrão relativo em português (ex: "agora", "há 5 minutos", "ontem").
+ * Para datas com mais de 7 dias, retorna o formato curto (dd/mm/aaaa, hh:mm).
+ */
+export function formatarTempoRelativo(data?: string | Date | null): string {
+  if (!data) return '-';
+
+  try {
+    const d = new Date(data);
+    if (isNaN(d.getTime())) return '-';
+
+    const diffSegundos = Math.round((d.getTime() - Date.now()) / 1000);
+    const absSegundos = Math.abs(diffSegundos);
+
+    if (absSegundos < 60) {
+      return 'agora';
+    }
+
+    const rtf = new Intl.RelativeTimeFormat('pt-BR', { numeric: 'auto' });
+
+    const diffMinutos = Math.round(diffSegundos / 60);
+    if (Math.abs(diffMinutos) < 60) {
+      return rtf.format(diffMinutos, 'minute');
+    }
+
+    const diffHoras = Math.round(diffMinutos / 60);
+    if (Math.abs(diffHoras) < 24) {
+      return rtf.format(diffHoras, 'hour');
+    }
+
+    const diffDias = Math.round(diffHoras / 24);
+    if (Math.abs(diffDias) <= 7) {
+      return rtf.format(diffDias, 'day');
+    }
+
+    return formatarDataHoraCurta(d);
+  } catch {
+    return '-';
+  }
+}

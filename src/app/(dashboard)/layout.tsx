@@ -5,6 +5,7 @@ import { useState, useEffect, useSyncExternalStore } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { BarraNavegacao } from '@/src/components/Layout/BarraNavegacao';
 import { BarraLateral } from '@/src/components/Layout/BarraLateral';
+import { NotificacoesProvider } from '@/src/providers/NotificacoesProvider';
 import { estaAutenticado } from '@/src/services/auth.service';
 import { usePermissions } from '@/src/hooks/usePermissions';
 import { toast } from 'sonner';
@@ -66,18 +67,20 @@ export default function LayoutPainel({
   }
 
   return (
-    <div className="flex h-screen bg-background">
-      <BarraLateral
-        estaAberta={barraLateralAberta}
-        aoFechar={() => setBarraLateralAberta(false)}
-      />
-
-      <div className="flex-1 flex flex-col overflow-hidden">
-        <BarraNavegacao
-          onMenuToggle={() => setBarraLateralAberta(!barraLateralAberta)}
+    <NotificacoesProvider>
+      <div className="flex h-screen bg-background">
+        <BarraLateral
+          estaAberta={barraLateralAberta}
+          aoFechar={() => setBarraLateralAberta(false)}
         />
-        <main className="flex-1 overflow-y-auto">{children}</main>
+
+        <div className="flex-1 flex flex-col overflow-hidden">
+          <BarraNavegacao
+            onMenuToggle={() => setBarraLateralAberta(!barraLateralAberta)}
+          />
+          <main className="flex-1 overflow-y-auto">{children}</main>
+        </div>
       </div>
-    </div>
+    </NotificacoesProvider>
   );
 }
