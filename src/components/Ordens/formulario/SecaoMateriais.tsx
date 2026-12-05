@@ -17,6 +17,8 @@ interface SecaoMateriaisProps {
   materiais: Material[];
   itens: MaterialOrdemInput[];
   loading: boolean;
+  somenteLeitura?: boolean;
+  titulo?: React.ReactNode;
   onAdicionar: (item: MaterialOrdemInput) => void;
   onRemover: (indice: number) => void;
 }
@@ -31,50 +33,37 @@ export function SecaoMateriais({
   materiais,
   itens,
   loading,
+  somenteLeitura = false,
+  titulo = '4. Materiais e Peças',
   onAdicionar,
   onRemover,
 }: SecaoMateriaisProps) {
-  const [materialId, setMaterialId] = useState('avulso');
+  const [modo, setModo] = useState<'catalogo' | 'avulso'>('catalogo');
   const [nome, setNome] = useState('');
   const [valor, setValor] = useState('');
 
-  const materialSelecionado = useMemo(
-    () => materiais.find((material) => String(material.id) === materialId),
-    [materiais, materialId],
-  );
-
   const materialOptions: ComboboxOption[] = useMemo(
-    () => [
-      {
-        value: 'avulso',
-        label: 'Lançamento avulso',
-        description: 'Digitar nome e valor manualmente',
-      },
-      ...materiais.map((m) => ({
+    () =>
+      materiais.map((m) => ({
         value: String(m.id),
         label: m.nome,
-        meta:
-          m.valor_referencia != null
-            ? formatarMoeda(Number(m.valor_referencia))
-            : undefined,
+        meta: formatarMoeda(Number(m.valor_referencia ?? 0)),
       })),
-    ],
     [materiais],
   );
 
-  const selecionar = (id: string) => {
-    const proximoId = id || 'avulso';
-    setMaterialId(proximoId);
-    const material = materiais.find((item) => String(item.id) === proximoId);
-    setNome(material?.nome ?? '');
-    setValor(
-      material?.valor_referencia == null
-        ? ''
-        : String(material.valor_referencia),
-    );
+  const incluirDoCatalogo = (id: string) => {
+    if (!id) return;
+    const material = materiais.find((item) => String(item.id) === id);
+    if (!material) return;
+    onAdicionar({
+      material_id: material.id,
+      nome_material: material.nome,
+      valor: Number(material.valor_referencia ?? 0),
+    });
   };
 
-  const adicionar = () => {
+  const incluirAvulso = () => {
     const valorNumerico = Number(valor);
     if (
       !nome.trim() ||
@@ -85,11 +74,12 @@ export function SecaoMateriais({
       return;
     }
     onAdicionar({
-      material_id: materialSelecionado?.id ?? null,
+      material_id: null,
       nome_material: nome.trim(),
       valor: valorNumerico,
     });
-    selecionar('avulso');
+    setNome('');
+    setValor('');
   };
 
   const total = itens.reduce((sum, item) => sum + Number(item.valor || 0), 0);
@@ -98,7 +88,7 @@ export function SecaoMateriais({
     <CardColapsavel
       titulo={
         <span className="flex items-center gap-2">
-          <span>4. Materiais e Peças</span>
+          <span>{titulo}</span>
           <span className="text-muted-foreground hidden text-xs font-normal sm:inline">
             ({itens.length} lançado(s))
           </span>
@@ -120,65 +110,102 @@ export function SecaoMateriais({
       className="bg-card/40 border-border/70"
       contentClassName="flex flex-col gap-4"
     >
-      <FieldGroup className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1.2fr)_130px_auto] lg:items-end">
-        <Field>
-          <FieldLabel htmlFor="os-material-catalogo">
-            Material do catálogo
-          </FieldLabel>
-          <ComboboxSingle
-            id="os-material-catalogo"
-            options={materialOptions}
-            value={materialId}
-            onValueChange={selecionar}
-            placeholder="Selecione ou lance avulso"
-            searchPlaceholder="Buscar material..."
-            emptyMessage="Nenhum material encontrado."
-            disabled={loading}
-          />
-        </Field>
+      {!somenteLeitura && (
+        <div className="flex flex-col gap-3">
+          <div className="bg-muted/60 inline-flex w-fit rounded-lg p-1 gap-1">
+            <button
+              type="button"
+              onClick={() => setModo('catalogo')}
+              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                modo === 'catalogo'
+                  ? 'bg-background text-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Do catálogo
+            </button>
+            <button
+              type="button"
+              onClick={() => setModo('avulso')}
+              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                modo === 'avulso'
+                  ? 'bg-background text-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Lançamento avulso
+            </button>
+          </div>
 
-        <Field>
-          <FieldLabel htmlFor="os-material-nome">Nome do material</FieldLabel>
-          <Input
-            id="os-material-nome"
-            value={nome}
-            onChange={(event) => setNome(event.target.value)}
-            placeholder="Ex.: Tubulação de cobre"
-          />
-        </Field>
+          {modo === 'catalogo' ? (
+            <Field>
+              <FieldLabel htmlFor="os-material-catalogo">
+                Buscar e incluir material do catálogo
+              </FieldLabel>
+              <ComboboxSingle
+                id="os-material-catalogo"
+                options={materialOptions}
+                value=""
+                onValueChange={incluirDoCatalogo}
+                placeholder={
+                  loading
+                    ? 'Carregando catálogo...'
+                    : 'Clique para buscar e incluir um material...'
+                }
+                searchPlaceholder="Buscar material por nome..."
+                emptyMessage="Nenhum material encontrado no catálogo."
+                disabled={loading}
+              />
+            </Field>
+          ) : (
+            <FieldGroup className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1.5fr)_140px_auto] sm:items-end">
+              <Field>
+                <FieldLabel htmlFor="os-material-nome">
+                  Nome do material avulso
+                </FieldLabel>
+                <Input
+                  id="os-material-nome"
+                  value={nome}
+                  onChange={(event) => setNome(event.target.value)}
+                  placeholder="Ex.: Tubulação de cobre"
+                />
+              </Field>
 
-        <Field>
-          <FieldLabel htmlFor="os-material-valor">Valor (R$)</FieldLabel>
-          <Input
-            id="os-material-valor"
-            type="number"
-            inputMode="decimal"
-            min="0"
-            step="0.01"
-            value={valor}
-            onChange={(event) => setValor(event.target.value)}
-            placeholder="0,00"
-          />
-        </Field>
+              <Field>
+                <FieldLabel htmlFor="os-material-valor">Valor (R$)</FieldLabel>
+                <Input
+                  id="os-material-valor"
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="0.01"
+                  value={valor}
+                  onChange={(event) => setValor(event.target.value)}
+                  placeholder="0,00"
+                />
+              </Field>
 
-        <Button
-          type="button"
-          variant="outline"
-          onClick={adicionar}
-          disabled={
-            !nome.trim() ||
-            valor.trim() === '' ||
-            !Number.isFinite(Number(valor)) ||
-            Number(valor) < 0
-          }
-          className="w-full gap-1.5 sm:col-span-2 lg:col-span-1 lg:w-auto"
-        >
-          <Plus data-icon="inline-start" />
-          Adicionar
-        </Button>
-      </FieldGroup>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={incluirAvulso}
+                disabled={
+                  !nome.trim() ||
+                  valor.trim() === '' ||
+                  !Number.isFinite(Number(valor)) ||
+                  Number(valor) < 0
+                }
+                className="w-full gap-1.5 sm:w-auto"
+              >
+                <Plus data-icon="inline-start" />
+                Incluir item
+              </Button>
+            </FieldGroup>
+          )}
+        </div>
+      )}
 
-      {loading && (
+      {!somenteLeitura && loading && (
         <p className="text-muted-foreground text-xs">
           Carregando catálogo de materiais...
         </p>
@@ -204,24 +231,27 @@ export function SecaoMateriais({
                 <span className="text-sm font-medium tabular-nums">
                   {formatarMoeda(Number(item.valor))}
                 </span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  className="text-destructive"
-                  onClick={() => onRemover(index)}
-                  aria-label={`Remover ${item.nome_material}`}
-                >
-                  <Trash2 className="size-4" />
-                </Button>
+                {!somenteLeitura && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    className="text-destructive"
+                    onClick={() => onRemover(index)}
+                    aria-label={`Remover ${item.nome_material}`}
+                  >
+                    <Trash2 className="size-4" />
+                  </Button>
+                )}
               </div>
             </div>
           ))}
         </div>
       ) : (
         <p className="text-muted-foreground text-xs">
-          Você pode selecionar um material cadastrado ou lançar qualquer
-          material avulso.
+          {somenteLeitura
+            ? 'Nenhum material incluído neste orçamento.'
+            : 'Você pode selecionar um material cadastrado ou lançar qualquer material avulso.'}
         </p>
       )}
     </CardColapsavel>

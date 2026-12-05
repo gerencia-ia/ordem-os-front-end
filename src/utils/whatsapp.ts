@@ -4,12 +4,23 @@ import type { Orcamento } from '@/src/types/orcamento';
 export function gerarLinkWhatsApp(
   telefone: string,
   nomeCliente?: string,
+  template?: string | null,
 ): string {
   const digitos = limparTelefone(telefone);
   const numeroCompleto = digitos.startsWith('55') ? digitos : `55${digitos}`;
-  const texto = nomeCliente
-    ? `Olá ${nomeCliente}, tudo bem? Entramos em contato a respeito da sua Ordem de Serviço.`
-    : 'Olá, tudo bem?';
+
+  let texto: string;
+  if (template?.trim()) {
+    texto = template
+      .replace(/\{\{\s*cliente\s*\}\}/gi, nomeCliente?.trim() || '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+  } else {
+    texto = nomeCliente
+      ? `Olá ${nomeCliente}, tudo bem? Entramos em contato a respeito da sua Ordem de Serviço.`
+      : 'Olá, tudo bem?';
+  }
+
   return `https://wa.me/${numeroCompleto}?text=${encodeURIComponent(texto)}`;
 }
 
@@ -21,11 +32,15 @@ function formatarMoedaWhatsApp(valor: string | number): string {
 }
 
 export function gerarLinkWhatsAppOrcamento(
-  telefone: string,
+  telefone: string | null | undefined,
   orcamento: Orcamento,
 ): string {
-  const digitos = limparTelefone(telefone);
-  const numeroCompleto = digitos.startsWith('55') ? digitos : `55${digitos}`;
+  const digitos = telefone ? limparTelefone(telefone) : '';
+  const numeroCompleto = digitos
+    ? digitos.startsWith('55')
+      ? digitos
+      : `55${digitos}`
+    : '';
   const nome = orcamento.cliente?.nome || 'cliente';
 
   const linhas: string[] = [
@@ -74,5 +89,7 @@ export function gerarLinkWhatsAppOrcamento(
     linhas.push(`Validade: ${validade}`);
   }
 
-  return `https://wa.me/${numeroCompleto}?text=${encodeURIComponent(linhas.join('\n'))}`;
+  return numeroCompleto
+    ? `https://wa.me/${numeroCompleto}?text=${encodeURIComponent(linhas.join('\n'))}`
+    : `https://wa.me/?text=${encodeURIComponent(linhas.join('\n'))}`;
 }

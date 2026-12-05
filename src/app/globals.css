@@ -106,6 +106,137 @@
   --sidebar-ring: oklch(0.439 0 0);
 }
 
+/* Paletas de Cores Predefinidas (Claro e Escuro) */
+html[data-tema-cor='azul_royal'] {
+  --primary: oklch(0.45 0.17 255);
+  --primary-foreground: oklch(1 0 0);
+  --primary-dark: oklch(0.37 0.15 255);
+  --secondary: oklch(0.84 0.07 255);
+  --secondary-foreground: oklch(0.35 0.14 255);
+  --accent: oklch(0.45 0.17 255);
+  --accent-foreground: oklch(1 0 0);
+  --ring: oklch(0.45 0.17 255);
+  --chart-1: oklch(0.45 0.17 255);
+  --chart-5: oklch(0.84 0.07 255);
+}
+
+html.dark[data-tema-cor='azul_royal'] {
+  --primary: oklch(0.68 0.14 255);
+  --primary-foreground: oklch(0.145 0 0);
+  --primary-dark: oklch(0.58 0.13 255);
+  --secondary: oklch(0.38 0.08 255);
+  --secondary-foreground: oklch(0.985 0 0);
+  --accent: oklch(0.68 0.14 255);
+  --accent-foreground: oklch(0.145 0 0);
+  --ring: oklch(0.68 0.14 255);
+  --chart-1: oklch(0.68 0.14 255);
+  --chart-5: oklch(0.38 0.08 255);
+}
+
+html[data-tema-cor='esmeralda'] {
+  --primary: oklch(0.44 0.13 160);
+  --primary-foreground: oklch(1 0 0);
+  --primary-dark: oklch(0.36 0.11 160);
+  --secondary: oklch(0.84 0.06 160);
+  --secondary-foreground: oklch(0.34 0.11 160);
+  --accent: oklch(0.44 0.13 160);
+  --accent-foreground: oklch(1 0 0);
+  --ring: oklch(0.44 0.13 160);
+  --chart-1: oklch(0.44 0.13 160);
+  --chart-5: oklch(0.84 0.06 160);
+}
+
+html.dark[data-tema-cor='esmeralda'] {
+  --primary: oklch(0.68 0.13 160);
+  --primary-foreground: oklch(0.145 0 0);
+  --primary-dark: oklch(0.58 0.11 160);
+  --secondary: oklch(0.38 0.07 160);
+  --secondary-foreground: oklch(0.985 0 0);
+  --accent: oklch(0.68 0.13 160);
+  --accent-foreground: oklch(0.145 0 0);
+  --ring: oklch(0.68 0.13 160);
+  --chart-1: oklch(0.68 0.13 160);
+  --chart-5: oklch(0.38 0.07 160);
+}
+
+html[data-tema-cor='indigo'] {
+  --primary: oklch(0.44 0.16 278);
+  --primary-foreground: oklch(1 0 0);
+  --primary-dark: oklch(0.36 0.14 278);
+  --secondary: oklch(0.84 0.07 278);
+  --secondary-foreground: oklch(0.34 0.14 278);
+  --accent: oklch(0.44 0.16 278);
+  --accent-foreground: oklch(1 0 0);
+  --ring: oklch(0.44 0.16 278);
+  --chart-1: oklch(0.44 0.16 278);
+  --chart-5: oklch(0.84 0.07 278);
+}
+
+html.dark[data-tema-cor='indigo'] {
+  --primary: oklch(0.69 0.14 278);
+  --primary-foreground: oklch(0.145 0 0);
+  --primary-dark: oklch(0.59 0.13 278);
+  --secondary: oklch(0.38 0.08 278);
+  --secondary-foreground: oklch(0.985 0 0);
+  --accent: oklch(0.69 0.14 278);
+  --accent-foreground: oklch(0.145 0 0);
+  --ring: oklch(0.69 0.14 278);
+  --chart-1: oklch(0.69 0.14 278);
+  --chart-5: oklch(0.38 0.08 278);
+}
+
+html[data-tema-cor='terracota'] {
+  --primary: oklch(0.48 0.14 42);
+  --primary-foreground: oklch(1 0 0);
+  --primary-dark: oklch(0.4 0.12 42);
+  --secondary: oklch(0.86 0.06 42);
+  --secondary-foreground: oklch(0.36 0.12 42);
+  --accent: oklch(0.48 0.14 42);
+  --accent-foreground: oklch(1 0 0);
+  --ring: oklch(0.48 0.14 42);
+  --chart-1: oklch(0.48 0.14 42);
+  --chart-5: oklch(0.86 0.06 42);
+}
+
+html.dark[data-tema-cor='terracota'] {
+  --primary: oklch(0.71 0.13 48);
+  --primary-foreground: oklch(0.145 0 0);
+  --primary-dark: oklch(0.61 0.12 48);
+  --secondary: oklch(0.4 0.07 48);
+  --secondary-foreground: oklch(0.985 0 0);
+  --accent: oklch(0.71 0.13 48);
+  --accent-foreground: oklch(0.145 0 0);
+  --ring: oklch(0.71 0.13 48);
+  --chart-1: oklch(0.71 0.13 48);
+  --chart-5: oklch(0.4 0.07 48);
+}
+
+html[data-tema-cor='grafite'] {
+  --primary: oklch(0.32 0.02 250);
+  --primary-foreground: oklch(1 0 0);
+  --primary-dark: oklch(0.24 0.02 250);
+  --secondary: oklch(0.86 0.015 250);
+  --secondary-foreground: oklch(0.26 0.02 250);
+  --accent: oklch(0.32 0.02 250);
+  --accent-foreground: oklch(1 0 0);
+  --ring: oklch(0.32 0.02 250);
+  --chart-1: oklch(0.32 0.02 250);
+  --chart-5: oklch(0.86 0.015 250);
+}
+
+html.dark[data-tema-cor='grafite'] {
+  --primary: oklch(0.76 0.02 250);
+  --primary-foreground: oklch(0.145 0 0);
+  --primary-dark: oklch(0.66 0.02 250);
+  --secondary: oklch(0.35 0.015 250);
+  --secondary-foreground: oklch(0.985 0 0);
+  --accent: oklch(0.76 0.02 250);
+  --accent-foreground: oklch(0.145 0 0);
+  --ring: oklch(0.76 0.02 250);
+  --chart-1: oklch(0.76 0.02 250);
+  --chart-5: oklch(0.35 0.015 250);
+}
+
 @theme inline {
   --font-sans:
     var(--font-sans), 'Geist', system-ui, -apple-system, BlinkMacSystemFont,

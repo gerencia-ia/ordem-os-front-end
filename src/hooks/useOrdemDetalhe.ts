@@ -1,7 +1,9 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
+import { ApiError } from '@/src/services/api';
 import type {
   OrdemServico,
   OsEquipamentoItem,
@@ -49,9 +51,11 @@ const STATUS_FALLBACK: Status[] = [
 ];
 
 export function useOrdemDetalhe(ordemId: string | number) {
+  const router = useRouter();
   const [ordem, setOrdem] = useState<OrdemServico | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [acessoNegado, setAcessoNegado] = useState(false);
   const [acaoLoading, setAcaoLoading] = useState(false);
 
   // Auxiliares
@@ -138,12 +142,19 @@ export function useOrdemDetalhe(ordemId: string | number) {
       setOrdem(data);
       setError(null);
     } catch (err: unknown) {
+      if (err instanceof ApiError && err.status === 403) {
+        setAcessoNegado(true);
+        setError(null);
+        toast.warning('Você não tem mais acesso a esta ordem de serviço.');
+        router.replace('/ordens');
+        return;
+      }
       const msg =
         err instanceof Error ? err.message : 'Erro ao buscar ordem de serviço';
       setError(msg);
       toast.error(msg);
     }
-  }, [ordemId]);
+  }, [ordemId, router]);
 
   // Efeito de inicialização com cancelamento seguro
   useEffect(() => {
@@ -162,9 +173,17 @@ export function useOrdemDetalhe(ordemId: string | number) {
         if (ordemData.status === 'fulfilled') {
           setOrdem(ordemData.value);
         } else {
+          const reason = ordemData.reason;
+          if (reason instanceof ApiError && reason.status === 403) {
+            setAcessoNegado(true);
+            setError(null);
+            toast.warning('Você não tem mais acesso a esta ordem de serviço.');
+            router.replace('/ordens');
+            return;
+          }
           const msg =
-            ordemData.reason instanceof Error
-              ? ordemData.reason.message
+            reason instanceof Error
+              ? reason.message
               : 'Erro ao buscar ordem de serviço';
           setError(msg);
           toast.error(msg);
@@ -194,7 +213,7 @@ export function useOrdemDetalhe(ordemId: string | number) {
     return () => {
       ativo = false;
     };
-  }, [ordemId]);
+  }, [ordemId, router]);
 
   // Carregar serviços sob demanda
   const carregarServicos = useCallback(async () => {
@@ -461,13 +480,18 @@ export function useOrdemDetalhe(ordemId: string | number) {
 
   const selecionarMaterial = (id: string) => {
     setMaterialIdInput(id);
+    if (id === 'avulso' || !id) {
+      setMaterialNomeInput('');
+      setMaterialValorInput('');
+      return;
+    }
     const material = materiaisDisponiveis.find(
       (item) => String(item.id) === id,
     );
     setMaterialNomeInput(material?.nome ?? '');
     setMaterialValorInput(
       material?.valor_referencia == null
-        ? ''
+        ? '0'
         : String(material.valor_referencia),
     );
   };
@@ -711,6 +735,7 @@ export function useOrdemDetalhe(ordemId: string | number) {
     ordem,
     loading,
     error,
+    acessoNegado,
     acaoLoading,
     recarregar: carregarOrdem,
     statusList,

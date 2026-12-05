@@ -1,6 +1,9 @@
 'use client';
 
-import { Bell, LogOut, Menu, Moon, Sun, User } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { LogOut, Menu, Moon, Settings, Sun, User, UserCircle } from 'lucide-react';
+import { useTheme } from 'next-themes';
+import { NotificacoesPopover } from '@/src/components/Notificacoes/NotificacoesPopover';
 import { Button } from '@/src/components/Ui/button';
 import {
   DropdownMenu,
@@ -9,7 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/src/components/Ui/dropdown-menu';
-import { useTheme } from 'next-themes';
+import { useConfiguracoes } from '@/src/hooks/useConfiguracoes';
 import { logoutUsuario, getUsuario } from '@/src/services/auth.service';
 import { formatarCpf } from '@/src/utils/cpf';
 
@@ -18,8 +21,10 @@ interface BarraNavegacaoProps {
 }
 
 export function BarraNavegacao({ onMenuToggle }: BarraNavegacaoProps) {
+  const router = useRouter();
   const { theme, setTheme } = useTheme();
-  const usuario = getUsuario();
+  const { meuPerfil } = useConfiguracoes();
+  const usuario = meuPerfil ?? getUsuario();
 
   const handleLogout = async () => {
     await logoutUsuario();
@@ -50,14 +55,14 @@ export function BarraNavegacao({ onMenuToggle }: BarraNavegacaoProps) {
       </div>
 
       <div className="flex items-center gap-2">
-        <Button variant="ghost" size="icon">
-          <Bell className="h-5 w-5" />
-        </Button>
+        <NotificacoesPopover />
 
         <Button
           variant="ghost"
           size="icon"
           onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+          aria-label="Alternar tema claro ou escuro"
+          title="Alternar tema claro ou escuro"
         >
           {theme === 'dark' ? (
             <Sun className="h-5 w-5" />
@@ -73,10 +78,10 @@ export function BarraNavegacao({ onMenuToggle }: BarraNavegacaoProps) {
             </Button>
           </DropdownMenuTrigger>
 
-          <DropdownMenuContent align="end" className="w-45">
+          <DropdownMenuContent align="end" className="w-52">
             {/* Informações do usuário */}
             <div className="px-3 py-2">
-              <p className="font-semibold text-sm">
+              <p className="font-semibold text-sm truncate">
                 {usuario?.nome ?? 'Usuário'}
               </p>
 
@@ -91,9 +96,17 @@ export function BarraNavegacao({ onMenuToggle }: BarraNavegacaoProps) {
 
             <DropdownMenuSeparator />
 
-            <DropdownMenuItem>Meu Perfil</DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => router.push('/configuracoes?aba=conta')}
+            >
+              <UserCircle className="mr-2 h-4 w-4" />
+              Meu Perfil
+            </DropdownMenuItem>
 
-            <DropdownMenuItem>Configurações</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => router.push('/configuracoes')}>
+              <Settings className="mr-2 h-4 w-4" />
+              Configurações
+            </DropdownMenuItem>
 
             <DropdownMenuSeparator />
 

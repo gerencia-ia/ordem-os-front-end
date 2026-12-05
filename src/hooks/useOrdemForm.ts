@@ -5,6 +5,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@/src/lib/zod-resolver';
 import {
   criarOrdemFormSchema,
+  resolverStatusIdPorNome,
   type CriarOrdemFormData,
   type CriarOrdemServicoPayload,
   type Status,
@@ -23,13 +24,22 @@ import { getPrioridades } from '@/src/services/prioridades.service';
 import { getEquipamentosByCliente } from '@/src/services/equipamentos.service';
 import { getMateriais } from '@/src/services/materiais.service';
 import { createOrdem } from '@/src/services/ordens.service';
+import { useConfiguracoes } from '@/src/hooks/useConfiguracoes';
 import { toast } from 'sonner';
 
 interface UseOrdemFormProps {
   onSuccess?: () => void;
 }
 
+function calcularDataVencimentoPadrao(dias?: number | null): string {
+  if (!dias || dias <= 0) return '';
+  const data = new Date();
+  data.setDate(data.getDate() + dias);
+  return data.toISOString().split('T')[0];
+}
+
 export function useOrdemForm({ onSuccess }: UseOrdemFormProps = {}) {
+  const { configuracoes } = useConfiguracoes();
   const [salvando, setSalvando] = useState(false);
   const [loadingDados, setLoadingDados] = useState(true);
   const [loadingEquipamentos, setLoadingEquipamentos] = useState(false);
@@ -51,10 +61,11 @@ export function useOrdemForm({ onSuccess }: UseOrdemFormProps = {}) {
     defaultValues: {
       cliente_id: 0,
       endereco_id: 0,
-      status_id: 0,
       prioridade_id: 0,
       data_agendamento: '',
-      data_vencimento: '',
+      data_vencimento: calcularDataVencimentoPadrao(
+        configuracoes.os_prazo_vencimento_padrao_dias,
+      ),
       descricao: '',
       observacao: '',
       os_servicos: [],
@@ -135,12 +146,16 @@ export function useOrdemForm({ onSuccess }: UseOrdemFormProps = {}) {
           setPrioridadesList(prioridadesData);
           setMateriais(materiaisData);
 
-          // Pré-seleciona primeiro status e prioridade se existirem
-          if (statusData.length > 0) {
-            form.setValue('status_id', Number(statusData[0].id));
-          }
+          // Pré-seleciona prioridade padrão configurada ou primeira disponível
           if (prioridadesData.length > 0) {
-            form.setValue('prioridade_id', Number(prioridadesData[0].id));
+            const padraoId = configuracoes.os_prioridade_padrao_id;
+            const prioridadeValida = padraoId
+              ? prioridadesData.find((p) => Number(p.id) === Number(padraoId))
+              : undefined;
+            form.setValue(
+              'prioridade_id',
+              Number(prioridadeValida?.id ?? prioridadesData[0].id),
+            );
           }
         }
       } catch (err) {
@@ -163,7 +178,7 @@ export function useOrdemForm({ onSuccess }: UseOrdemFormProps = {}) {
     return () => {
       ativo = false;
     };
-  }, [form]);
+  }, [form, configuracoes.os_prioridade_padrao_id]);
 
   // Cliente selecionado no formulário
   const clienteAtual = useMemo(() => {
@@ -468,7 +483,7 @@ export function useOrdemForm({ onSuccess }: UseOrdemFormProps = {}) {
           })),
           descricao: data.descricao?.trim() || undefined,
           observacao: data.observacao?.trim() || undefined,
-          status_id: Number(data.status_id),
+          status_id: resolverStatusIdPorNome(statusList, 'nao_iniciada'),
           prioridade_id: Number(data.prioridade_id),
           data_agendamento: data.data_agendamento || undefined,
           data_vencimento: data.data_vencimento || undefined,

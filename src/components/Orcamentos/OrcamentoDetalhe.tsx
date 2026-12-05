@@ -10,30 +10,48 @@ import {
 } from '@/src/components/Ui/card';
 import { Button } from '@/src/components/Ui/button';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/src/components/Ui/select';
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/src/components/Ui/alert-dialog';
 import { StatusBadge } from '@/src/components/Ui/status-badge';
+import { CardColapsavel } from '@/src/components/Ui/card-colapsavel';
+import { Badge } from '@/src/components/Ui/badge';
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/src/components/Ui/empty';
+import { OrdemModalHistoricoLaudos } from '@/src/components/Ordens/detalhes/OrdemModalHistoricoLaudos';
 import { useOrcamentoDetalhe } from '@/src/hooks/useOrcamentoDetalhe';
 import {
-  ORCAMENTO_STATUS_EDITAVEIS_OPTIONS,
   ORCAMENTO_STATUS_LABELS,
+  ORCAMENTO_TRANSICOES,
+  podeEditarOrcamento,
   type OrcamentoStatusEditavel,
+  type OrcamentoTransicaoAcao,
 } from '@/src/types/orcamento';
 import { OrcamentoModalForm } from './OrcamentoModalForm';
 import { OrcamentoModalConverterOs } from './OrcamentoModalConverterOs';
-import { OrcamentoModalExcluir } from './OrcamentoModalExcluir';
 import {
+  AirVent,
   AlertCircle,
   ArrowLeft,
   ArrowRightCircle,
-  Cpu,
+  CheckCircle2,
+  DollarSign,
   ExternalLink,
   Eye,
   FileDown,
+  FileText,
+  History,
   Loader2,
   MapPin,
   MessageCircle,
@@ -41,9 +59,11 @@ import {
   Pencil,
   Phone,
   RefreshCw,
-  Trash2,
+  RotateCcw,
+  Send,
   User,
   Wrench,
+  XCircle,
 } from 'lucide-react';
 
 interface OrcamentoDetalheProps {
@@ -76,18 +96,23 @@ export function OrcamentoDetalhe({ orcamentoId }: OrcamentoDetalheProps) {
     acaoLoading,
     gerandoPdf,
     convertendo,
+    equipamentoHistorico,
+    historicoLaudos,
+    loadingHistorico,
     recarregar,
     atualizarStatus,
     baixarPdf,
     visualizarPdf,
     abrirWhatsApp,
     converterEmOrdem,
-    excluir,
+    abrirHistoricoLaudos,
+    fecharHistoricoLaudos,
   } = useOrcamentoDetalhe(orcamentoId);
 
   const [modalEditarAberto, setModalEditarAberto] = useState(false);
   const [modalConverterAberto, setModalConverterAberto] = useState(false);
-  const [modalExcluirAberto, setModalExcluirAberto] = useState(false);
+  const [transicaoPendente, setTransicaoPendente] =
+    useState<OrcamentoTransicaoAcao | null>(null);
 
   if (loading) {
     return (
@@ -134,9 +159,34 @@ export function OrcamentoDetalhe({ orcamentoId }: OrcamentoDetalheProps) {
 
   const isConvertido = orcamento.status === 'convertido';
   const podeConverter = orcamento.status === 'aprovado' && !isConvertido;
+  const podeEditar = podeEditarOrcamento(orcamento.status);
+  const transicoesDisponiveis = ORCAMENTO_TRANSICOES[orcamento.status] || [];
   const telefoneCliente = orcamento.cliente?.telefones?.[0]?.numero;
   const statusLabel =
     ORCAMENTO_STATUS_LABELS[orcamento.status] || orcamento.status;
+
+  const renderIconeTransicao = (destino: OrcamentoStatusEditavel) => {
+    switch (destino) {
+      case 'enviado':
+        return <Send className="size-4 mr-1.5" />;
+      case 'aprovado':
+        return <CheckCircle2 className="size-4 mr-1.5" />;
+      case 'recusado':
+        return <XCircle className="size-4 mr-1.5" />;
+      case 'rascunho':
+        return <RotateCcw className="size-4 mr-1.5" />;
+      default:
+        return null;
+    }
+  };
+
+  const handleExecutarTransicao = (acao: OrcamentoTransicaoAcao) => {
+    if (acao.requerConfirmacao) {
+      setTransicaoPendente(acao);
+      return;
+    }
+    void atualizarStatus(acao.destino);
+  };
 
   const equipamentosMap = new Map(
     (orcamento.equipamentos || []).map((eq) => [
@@ -195,58 +245,56 @@ export function OrcamentoDetalhe({ orcamentoId }: OrcamentoDetalheProps) {
             Visualizar PDF
           </Button>
 
-          {telefoneCliente && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={abrirWhatsApp}
-              className="text-emerald-600 hover:text-emerald-700 dark:text-emerald-400"
-            >
-              <MessageCircle className="size-4 mr-1.5" />
-              WhatsApp
-            </Button>
-          )}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={abrirWhatsApp}
+            className="text-emerald-600 hover:text-emerald-700 dark:text-emerald-400"
+          >
+            <MessageCircle className="size-4 mr-1.5" />
+            WhatsApp
+          </Button>
 
           {!isConvertido && (
             <>
-              <Select
-                value={orcamento.status}
-                onValueChange={(val) =>
-                  atualizarStatus(val as OrcamentoStatusEditavel)
-                }
-                disabled={acaoLoading}
-              >
-                <SelectTrigger className="h-8 w-[150px] text-xs">
-                  <SelectValue placeholder="Alterar status" />
-                </SelectTrigger>
-                <SelectContent>
-                  {ORCAMENTO_STATUS_EDITAVEIS_OPTIONS.map((opt) => (
-                    <SelectItem key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              {transicoesDisponiveis.map((acao) => {
+                const variant =
+                  acao.variante === 'primary'
+                    ? 'default'
+                    : acao.variante === 'success'
+                      ? 'success'
+                      : 'outline';
+                const extraClass =
+                  acao.variante === 'destructive'
+                    ? 'text-destructive hover:text-destructive hover:bg-destructive/10 border-destructive/30'
+                    : undefined;
 
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setModalEditarAberto(true)}
-                disabled={acaoLoading}
-              >
-                <Pencil className="size-4 mr-1.5" />
-                Editar
-              </Button>
+                return (
+                  <Button
+                    key={`${orcamento.status}-${acao.destino}`}
+                    variant={variant}
+                    size="sm"
+                    onClick={() => handleExecutarTransicao(acao)}
+                    disabled={acaoLoading}
+                    className={extraClass}
+                  >
+                    {renderIconeTransicao(acao.destino)}
+                    {acao.label}
+                  </Button>
+                );
+              })}
 
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setModalExcluirAberto(true)}
-                disabled={acaoLoading}
-                className="text-destructive hover:text-destructive hover:bg-destructive/10"
-              >
-                <Trash2 className="size-4" />
-              </Button>
+              {podeEditar && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setModalEditarAberto(true)}
+                  disabled={acaoLoading}
+                >
+                  <Pencil className="size-4 mr-1.5" />
+                  Editar
+                </Button>
+              )}
             </>
           )}
 
@@ -283,7 +331,7 @@ export function OrcamentoDetalhe({ orcamentoId }: OrcamentoDetalheProps) {
           <Card className="shadow-xs border-border/60">
             <CardHeader className="pb-3">
               <CardTitle className="text-base flex items-center gap-2">
-                <Wrench className="size-4 text-primary" />
+                <Wrench className="size-5 text-muted-foreground" />
                 Serviços e Mão de Obra ({orcamento.servicos?.length || 0})
               </CardTitle>
             </CardHeader>
@@ -312,21 +360,33 @@ export function OrcamentoDetalhe({ orcamentoId }: OrcamentoDetalheProps) {
                     </thead>
                     <tbody className="divide-y">
                       {orcamento.servicos.map((srv) => {
-                        const eq = equipamentosMap.get(
-                          Number(srv.equipamento_id),
-                        );
+                        const eq = srv.equipamento_id
+                          ? equipamentosMap.get(Number(srv.equipamento_id))
+                          : undefined;
                         const qtd = Number(srv.quantidade) || 1;
                         const unit = Number(srv.valor) || 0;
                         return (
                           <tr key={srv.id} className="text-xs">
                             <td className="p-2.5 font-medium">{srv.nome}</td>
                             <td className="p-2.5 text-muted-foreground">
-                              {eq
-                                ? `${eq.marca} ${eq.btus ? `${eq.btus} BTUs` : ''} • ${eq.local_instalacao}`
-                                : `Equipamento #${srv.equipamento_id}`}
-                              {srv.andar?.descricao
-                                ? ` (${srv.andar.descricao})`
-                                : ''}
+                              {eq ? (
+                                <>
+                                  {eq.marca} {eq.btus ? `${eq.btus} BTUs` : ''}{' '}
+                                  • {eq.local_instalacao}
+                                  {srv.andar?.descricao
+                                    ? ` (${srv.andar.descricao})`
+                                    : ''}
+                                </>
+                              ) : srv.equipamento_id ? (
+                                <>
+                                  Equipamento #{srv.equipamento_id}
+                                  {srv.andar?.descricao
+                                    ? ` (${srv.andar.descricao})`
+                                    : ''}
+                                </>
+                              ) : (
+                                srv.andar?.descricao || 'Sem equipamento'
+                              )}
                             </td>
                             <td className="p-2.5 text-center tabular-nums">
                               {qtd}
@@ -351,7 +411,7 @@ export function OrcamentoDetalhe({ orcamentoId }: OrcamentoDetalheProps) {
           <Card className="shadow-xs border-border/60">
             <CardHeader className="pb-3">
               <CardTitle className="text-base flex items-center gap-2">
-                <Package className="size-4 text-primary" />
+                <Package className="size-5 text-muted-foreground" />
                 Materiais e Peças ({orcamento.materiais?.length || 0})
               </CardTitle>
             </CardHeader>
@@ -387,11 +447,85 @@ export function OrcamentoDetalhe({ orcamentoId }: OrcamentoDetalheProps) {
             </CardContent>
           </Card>
 
+          {/* Equipamentos */}
+          <CardColapsavel
+            titulo={
+              <span className="text-base sm:text-lg">
+                Equipamentos ({orcamento.equipamentos?.length || 0})
+              </span>
+            }
+            icone={<AirVent className="text-muted-foreground size-5" />}
+            resumo={`${orcamento.equipamentos?.length || 0} aparelho(s) vinculado(s)`}
+            defaultOpenMobile={true}
+            className="shadow-xs border-border/60"
+            contentClassName="flex flex-col gap-3"
+          >
+            {!orcamento.equipamentos?.length ? (
+              <Empty className="py-6 border rounded-lg">
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    <AirVent className="size-5" />
+                  </EmptyMedia>
+                  <EmptyTitle className="text-sm font-medium">
+                    Nenhum equipamento vinculado
+                  </EmptyTitle>
+                  <EmptyDescription className="text-xs">
+                    Este orçamento não possui equipamentos associados.
+                  </EmptyDescription>
+                </EmptyHeader>
+              </Empty>
+            ) : (
+              <div className="flex flex-col gap-3">
+                {orcamento.equipamentos.map((eq) => (
+                  <div
+                    key={eq.equipamento_id ?? eq.id}
+                    className="p-4 border rounded-lg bg-card hover:border-primary/40 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-sm">
+                          {eq.marca}
+                        </span>
+                        {eq.btus && (
+                          <Badge variant="secondary" className="text-xs">
+                            {eq.btus} BTUs
+                          </Badge>
+                        )}
+                        {eq.andar?.descricao && (
+                          <Badge variant="outline" className="text-xs">
+                            {eq.andar.descricao}
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Local de Instalação: {eq.local_instalacao}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => abrirHistoricoLaudos(eq)}
+                        className="gap-1.5 text-xs h-8"
+                      >
+                        <History className="size-3.5" />
+                        Histórico
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardColapsavel>
+
           {/* Condições e Observações */}
           {(orcamento.condicoes_pagamento || orcamento.observacao) && (
             <Card className="shadow-xs border-border/60">
               <CardHeader className="pb-3">
-                <CardTitle className="text-base">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <FileText className="size-5 text-muted-foreground" />
                   Condições e Observações
                 </CardTitle>
               </CardHeader>
@@ -426,7 +560,10 @@ export function OrcamentoDetalhe({ orcamentoId }: OrcamentoDetalheProps) {
           {/* Resumo Financeiro */}
           <Card className="shadow-xs border-border/60">
             <CardHeader className="pb-3">
-              <CardTitle className="text-base">Resumo Financeiro</CardTitle>
+              <CardTitle className="text-base flex items-center gap-2">
+                <DollarSign className="size-5 text-muted-foreground" />
+                Resumo Financeiro
+              </CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-2.5 text-sm">
               <div className="flex justify-between">
@@ -464,14 +601,15 @@ export function OrcamentoDetalhe({ orcamentoId }: OrcamentoDetalheProps) {
           <Card className="shadow-xs border-border/60">
             <CardHeader className="pb-3">
               <CardTitle className="text-base flex items-center gap-2">
-                <User className="size-4 text-primary" />
+                <User className="size-5 text-muted-foreground" />
                 Cliente e Local
               </CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-3 text-xs">
               <div>
                 <p className="font-semibold text-sm text-foreground">
-                  {orcamento.cliente?.nome || 'Não informado'}
+                  {orcamento.cliente?.nome ||
+                    'Orçamento avulso (sem cliente vinculado)'}
                 </p>
                 {orcamento.cliente?.email && (
                   <p className="text-muted-foreground mt-0.5">
@@ -479,8 +617,8 @@ export function OrcamentoDetalhe({ orcamentoId }: OrcamentoDetalheProps) {
                   </p>
                 )}
                 {telefoneCliente && (
-                  <p className="text-muted-foreground flex items-center gap-1 mt-1">
-                    <Phone className="size-3" />
+                  <p className="text-muted-foreground flex items-center gap-1.5 mt-1">
+                    <Phone className="size-3.5 text-muted-foreground" />
                     {telefoneCliente}
                   </p>
                 )}
@@ -488,7 +626,7 @@ export function OrcamentoDetalhe({ orcamentoId }: OrcamentoDetalheProps) {
 
               {orcamento.endereco && (
                 <div className="border-t pt-3 flex items-start gap-2 text-muted-foreground">
-                  <MapPin className="size-3.5 shrink-0 mt-0.5 text-primary" />
+                  <MapPin className="size-3.5 shrink-0 mt-0.5 text-muted-foreground" />
                   <span>
                     {orcamento.endereco.rua}, {orcamento.endereco.numero}
                     {orcamento.endereco.complemento
@@ -503,43 +641,11 @@ export function OrcamentoDetalhe({ orcamentoId }: OrcamentoDetalheProps) {
               )}
             </CardContent>
           </Card>
-
-          {/* Equipamentos */}
-          <Card className="shadow-xs border-border/60">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base flex items-center gap-2">
-                <Cpu className="size-4 text-primary" />
-                Equipamentos ({orcamento.equipamentos?.length || 0})
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-2 text-xs">
-              {!orcamento.equipamentos?.length ? (
-                <p className="text-muted-foreground italic">
-                  Nenhum equipamento vinculado.
-                </p>
-              ) : (
-                orcamento.equipamentos.map((eq) => (
-                  <div
-                    key={eq.equipamento_id ?? eq.id}
-                    className="rounded-md border bg-muted/30 p-2.5 flex flex-col gap-0.5"
-                  >
-                    <span className="font-medium text-foreground">
-                      {eq.marca} {eq.btus ? `• ${eq.btus} BTUs` : ''}
-                    </span>
-                    <span className="text-muted-foreground">
-                      {eq.local_instalacao}
-                      {eq.andar?.descricao ? ` (${eq.andar.descricao})` : ''}
-                    </span>
-                  </div>
-                ))
-              )}
-            </CardContent>
-          </Card>
         </div>
       </div>
 
       {/* Modais */}
-      {modalEditarAberto && !isConvertido && (
+      {modalEditarAberto && podeEditar && (
         <OrcamentoModalForm
           key={orcamento.id}
           aberto={modalEditarAberto}
@@ -555,19 +661,64 @@ export function OrcamentoDetalhe({ orcamentoId }: OrcamentoDetalheProps) {
           aberto={modalConverterAberto}
           onOpenChange={setModalConverterAberto}
           onConfirmar={converterEmOrdem}
+          onEditarOrcamento={() => {
+            setModalConverterAberto(false);
+            setModalEditarAberto(true);
+          }}
           convertendo={convertendo}
         />
       )}
 
-      <OrcamentoModalExcluir
-        orcamento={orcamento}
-        aberto={modalExcluirAberto}
-        onOpenChange={setModalExcluirAberto}
-        onConfirmar={async () => {
-          await excluir();
+      <OrdemModalHistoricoLaudos
+        open={equipamentoHistorico !== null}
+        onOpenChange={(aberto) => {
+          if (!aberto) fecharHistoricoLaudos();
         }}
-        excluindo={acaoLoading}
+        equipamento={equipamentoHistorico}
+        laudos={historicoLaudos}
+        loading={loadingHistorico}
       />
+
+      <AlertDialog
+        open={transicaoPendente !== null}
+        onOpenChange={(aberto) => {
+          if (!aberto) setTransicaoPendente(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {transicaoPendente?.tituloConfirmacao || 'Confirmar alteração'}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {transicaoPendente?.descricaoConfirmacao ||
+                'Deseja confirmar a alteração de status deste orçamento?'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={acaoLoading}>
+              Cancelar
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={async (e) => {
+                e.preventDefault();
+                if (!transicaoPendente) return;
+                const destino = transicaoPendente.destino;
+                setTransicaoPendente(null);
+                await atualizarStatus(destino);
+              }}
+              disabled={acaoLoading}
+              className={
+                transicaoPendente?.variante === 'destructive'
+                  ? 'bg-destructive text-destructive-foreground hover:bg-destructive/90'
+                  : undefined
+              }
+            >
+              Confirmar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
