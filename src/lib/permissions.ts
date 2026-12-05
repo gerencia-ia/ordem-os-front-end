@@ -55,7 +55,7 @@ export const ROTAS_PERMITIDAS: Record<Perfil, string[]> = {
     '/andares',
     '/notificacoes',
   ],
-  tecnico: ['/painel', '/kanban', '/ordens', '/notificacoes'],
+  tecnico: ['/painel', '/kanban', '/ordens', '/notificacoes', '/configuracoes'],
 };
 
 export function podeAcessarRota(rota: string, perfil?: Perfil | null): boolean {
@@ -112,4 +112,7 @@ export const CAPACIDADES = {
   gerenciarMateriais: (p: Perfil) => p === 'admin' || p === 'secretaria',
   gerenciarCategorias: (p: Perfil) => p === 'admin' || p === 'secretaria',
   gerenciarAndares: (p: Perfil) => p === 'admin',
+  gerenciarConfiguracoesEmpresaEAparencia: (p: Perfil) => p === 'admin',
+  gerenciarConfiguracoesOperacionais: (p: Perfil) =>
+    p === 'admin' || p === 'secretaria',
 };
