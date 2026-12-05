@@ -21,18 +21,48 @@ import {
   EmptyTitle,
 } from '@/src/components/Ui/empty';
 import { StatusBadge } from '@/src/components/Ui/status-badge';
-import { ORCAMENTO_STATUS_LABELS, type Orcamento } from '@/src/types/orcamento';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/src/components/Ui/dropdown-menu';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/src/components/Ui/alert-dialog';
+import {
+  ORCAMENTO_STATUS_LABELS,
+  ORCAMENTO_TRANSICOES,
+  podeEditarOrcamento,
+  type Orcamento,
+  type OrcamentoStatusEditavel,
+  type OrcamentoTransicaoAcao,
+} from '@/src/types/orcamento';
 import { baixarPdfOrcamento } from '@/src/utils/pdf-orcamento';
 import { gerarLinkWhatsAppOrcamento } from '@/src/utils/whatsapp';
+import { useConfiguracoes } from '@/src/hooks/useConfiguracoes';
 import {
+  CheckCircle2,
   Eye,
   FileDown,
   FileText,
   Loader2,
   MessageCircle,
+  MoreHorizontal,
   Pencil,
   Phone,
+  RotateCcw,
+  Send,
   Trash2,
+  XCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -41,6 +71,10 @@ interface OrcamentoTabelaProps {
   loading: boolean;
   onEditar: (orcamento: Orcamento) => void;
   onExcluir: (orcamento: Orcamento) => void;
+  onAlterarStatus: (
+    id: number,
+    status: OrcamentoStatusEditavel,
+  ) => Promise<boolean>;
   onLimparFiltros: () => void;
 }
 
@@ -67,14 +101,50 @@ export function OrcamentoTabela({
   loading,
   onEditar,
   onExcluir,
+  onAlterarStatus,
   onLimparFiltros,
 }: OrcamentoTabelaProps) {
+  const { configuracoes } = useConfiguracoes();
   const [pdfGerandoId, setPdfGerandoId] = useState<number | null>(null);
+  const [alterandoStatusId, setAlterandoStatusId] = useState<number | null>(
+    null,
+  );
+  const [transicaoPendente, setTransicaoPendente] = useState<{
+    orcamento: Orcamento;
+    acao: OrcamentoTransicaoAcao;
+  } | null>(null);
+
+  const executarAlteracaoStatus = async (
+    orcamentoId: number,
+    destino: OrcamentoStatusEditavel,
+  ) => {
+    try {
+      setAlterandoStatusId(orcamentoId);
+      await onAlterarStatus(orcamentoId, destino);
+    } finally {
+      setAlterandoStatusId(null);
+    }
+  };
+
+  const renderIconeTransicao = (destino: OrcamentoStatusEditavel) => {
+    switch (destino) {
+      case 'enviado':
+        return <Send className="size-4 text-blue-600" />;
+      case 'aprovado':
+        return <CheckCircle2 className="size-4 text-emerald-600" />;
+      case 'recusado':
+        return <XCircle className="size-4 text-rose-600" />;
+      case 'rascunho':
+        return <RotateCcw className="size-4" />;
+      default:
+        return null;
+    }
+  };
 
   const handleBaixarPdf = async (orcamento: Orcamento) => {
     try {
       setPdfGerandoId(orcamento.id);
-      await baixarPdfOrcamento(orcamento);
+      await baixarPdfOrcamento(orcamento, configuracoes);
       toast.success('PDF do orçamento gerado!');
     } catch (err) {
       const msg =
@@ -91,12 +161,16 @@ export function OrcamentoTabela({
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/50">
-              <TableHead className="w-[140px]">Número</TableHead>
-              <TableHead className="min-w-[200px]">Cliente</TableHead>
-              <TableHead className="w-[120px]">Validade</TableHead>
-              <TableHead className="w-[140px]">Status</TableHead>
-              <TableHead className="w-[130px]">Valor Total</TableHead>
-              <TableHead className="w-[180px] text-right">Ações</TableHead>
+              <TableHead className="w-[16%] min-w-[130px]">Número</TableHead>
+              <TableHead className="w-[32%] min-w-[200px]">Cliente</TableHead>
+              <TableHead className="w-[14%] min-w-[110px]">Validade</TableHead>
+              <TableHead className="w-[16%] min-w-[140px]">Status</TableHead>
+              <TableHead className="w-[14%] min-w-[120px] text-right">
+                Valor Total
+              </TableHead>
+              <TableHead className="w-[8%] min-w-[68px] text-right">
+                Ações
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -117,13 +191,11 @@ export function OrcamentoTabela({
                 <TableCell>
                   <Skeleton className="h-5 w-24 rounded-full" />
                 </TableCell>
-                <TableCell>
-                  <Skeleton className="h-4 w-20" />
+                <TableCell className="text-right">
+                  <Skeleton className="h-4 w-20 ml-auto" />
                 </TableCell>
                 <TableCell className="text-right">
-                  <div className="flex justify-end gap-1">
-                    <Skeleton className="size-8 rounded-md" />
-                    <Skeleton className="size-8 rounded-md" />
+                  <div className="flex justify-end">
                     <Skeleton className="size-8 rounded-md" />
                   </div>
                 </TableCell>
@@ -166,12 +238,16 @@ export function OrcamentoTabela({
       <Table>
         <TableHeader>
           <TableRow className="bg-muted/50 hover:bg-muted/50">
-            <TableHead className="w-[150px]">Número</TableHead>
-            <TableHead className="min-w-[200px]">Cliente</TableHead>
-            <TableHead className="w-[120px]">Validade</TableHead>
-            <TableHead className="w-[150px]">Status</TableHead>
-            <TableHead className="w-[130px]">Valor Total</TableHead>
-            <TableHead className="w-[200px] text-right">Ações</TableHead>
+            <TableHead className="w-[16%] min-w-[130px]">Número</TableHead>
+            <TableHead className="w-[32%] min-w-[200px]">Cliente</TableHead>
+            <TableHead className="w-[14%] min-w-[110px]">Validade</TableHead>
+            <TableHead className="w-[16%] min-w-[140px]">Status</TableHead>
+            <TableHead className="w-[14%] min-w-[120px] text-right">
+              Valor Total
+            </TableHead>
+            <TableHead className="w-[8%] min-w-[68px] text-right">
+              Ações
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -180,7 +256,10 @@ export function OrcamentoTabela({
               ORCAMENTO_STATUS_LABELS[orcamento.status] || orcamento.status;
             const telefone = orcamento.cliente?.telefones?.[0]?.numero;
             const isConvertido = orcamento.status === 'convertido';
+            const podeEditar = podeEditarOrcamento(orcamento.status);
+            const transicoes = ORCAMENTO_TRANSICOES[orcamento.status] || [];
             const gerandoEstePdf = pdfGerandoId === orcamento.id;
+            const alterandoEsteStatus = alterandoStatusId === orcamento.id;
 
             return (
               <TableRow key={orcamento.id} className="hover:bg-muted/30">
@@ -190,9 +269,15 @@ export function OrcamentoTabela({
 
                 <TableCell>
                   <div className="flex flex-col">
-                    <span className="font-medium text-foreground text-xs">
-                      {orcamento.cliente?.nome || '-'}
-                    </span>
+                    {orcamento.cliente?.nome ? (
+                      <span className="font-medium text-foreground text-xs">
+                        {orcamento.cliente.nome}
+                      </span>
+                    ) : (
+                      <span className="text-xs italic text-muted-foreground">
+                        Orçamento avulso
+                      </span>
+                    )}
                     {telefone && (
                       <span className="text-[11px] text-muted-foreground flex items-center gap-1">
                         <Phone className="h-2.5 w-2.5 shrink-0" />
@@ -210,90 +295,157 @@ export function OrcamentoTabela({
                   <StatusBadge status={statusTexto} className="text-xs" />
                 </TableCell>
 
-                <TableCell className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                <TableCell className="text-right text-xs font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
                   {formatarMoeda(orcamento.valor_total)}
                 </TableCell>
 
                 <TableCell className="text-right">
-                  <div className="flex items-center justify-end gap-1">
-                    <Link href={`/orcamentos/${orcamento.id}`}>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
                       <Button
                         variant="ghost"
                         size="icon"
                         className="size-8 text-muted-foreground hover:text-foreground"
-                        title="Ver detalhes"
-                        aria-label="Ver detalhes do orçamento"
+                        aria-label="Abrir ações do orçamento"
+                        disabled={alterandoEsteStatus}
                       >
-                        <Eye className="size-4" />
+                        {gerandoEstePdf || alterandoEsteStatus ? (
+                          <Loader2 className="size-4 animate-spin" />
+                        ) : (
+                          <MoreHorizontal className="size-4" />
+                        )}
                       </Button>
-                    </Link>
+                    </DropdownMenuTrigger>
 
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="size-8 text-muted-foreground hover:text-primary"
-                      onClick={() => handleBaixarPdf(orcamento)}
-                      disabled={gerandoEstePdf}
-                      title="Baixar PDF"
-                      aria-label="Baixar PDF do orçamento"
-                    >
-                      {gerandoEstePdf ? (
-                        <Loader2 className="size-4 animate-spin" />
-                      ) : (
-                        <FileDown className="size-4" />
-                      )}
-                    </Button>
+                    <DropdownMenuContent align="end" className="w-52">
+                      <DropdownMenuItem asChild>
+                        <Link href={`/orcamentos/${orcamento.id}`}>
+                          <Eye className="size-4" />
+                          Ver detalhes
+                        </Link>
+                      </DropdownMenuItem>
 
-                    {telefone && (
-                      <a
-                        href={gerarLinkWhatsAppOrcamento(telefone, orcamento)}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                      <DropdownMenuItem
+                        onClick={() => handleBaixarPdf(orcamento)}
+                        disabled={gerandoEstePdf}
                       >
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="size-8 text-muted-foreground hover:text-emerald-600"
-                          title="Enviar via WhatsApp"
-                          aria-label="Enviar orçamento via WhatsApp"
-                        >
-                          <MessageCircle className="size-4" />
-                        </Button>
-                      </a>
-                    )}
+                        {gerandoEstePdf ? (
+                          <Loader2 className="size-4 animate-spin" />
+                        ) : (
+                          <FileDown className="size-4" />
+                        )}
+                        Baixar PDF
+                      </DropdownMenuItem>
 
-                    {!isConvertido && (
-                      <>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="size-8 text-muted-foreground hover:text-foreground"
-                          onClick={() => onEditar(orcamento)}
-                          title="Editar orçamento"
-                          aria-label="Editar orçamento"
+                      <DropdownMenuItem asChild>
+                        <a
+                          href={gerarLinkWhatsAppOrcamento(telefone, orcamento)}
+                          target="_blank"
+                          rel="noopener noreferrer"
                         >
-                          <Pencil className="size-4" />
-                        </Button>
+                          <MessageCircle className="size-4 text-emerald-600" />
+                          {telefone
+                            ? 'Enviar via WhatsApp'
+                            : 'Compartilhar via WhatsApp'}
+                        </a>
+                      </DropdownMenuItem>
 
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="size-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                          onClick={() => onExcluir(orcamento)}
-                          title="Excluir orçamento"
-                          aria-label="Excluir orçamento"
-                        >
-                          <Trash2 className="size-4" />
-                        </Button>
-                      </>
-                    )}
-                  </div>
+                      {transicoes.length > 0 && (
+                        <>
+                          <DropdownMenuSeparator />
+                          {transicoes.map((acao) => (
+                            <DropdownMenuItem
+                              key={`${orcamento.id}-${acao.destino}`}
+                              onClick={() => {
+                                if (acao.requerConfirmacao) {
+                                  setTransicaoPendente({ orcamento, acao });
+                                  return;
+                                }
+                                void executarAlteracaoStatus(
+                                  orcamento.id,
+                                  acao.destino,
+                                );
+                              }}
+                              className={
+                                acao.variante === 'destructive'
+                                  ? 'text-destructive focus:text-destructive'
+                                  : undefined
+                              }
+                            >
+                              {renderIconeTransicao(acao.destino)}
+                              {acao.label}
+                            </DropdownMenuItem>
+                          ))}
+                        </>
+                      )}
+
+                      {!isConvertido && (
+                        <>
+                          <DropdownMenuSeparator />
+                          {podeEditar && (
+                            <DropdownMenuItem
+                              onClick={() => onEditar(orcamento)}
+                            >
+                              <Pencil className="size-4" />
+                              Editar
+                            </DropdownMenuItem>
+                          )}
+                          <DropdownMenuItem
+                            onClick={() => onExcluir(orcamento)}
+                            className="text-destructive focus:text-destructive"
+                          >
+                            <Trash2 className="size-4" />
+                            Excluir
+                          </DropdownMenuItem>
+                        </>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </TableCell>
               </TableRow>
             );
           })}
         </TableBody>
       </Table>
+
+      <AlertDialog
+        open={transicaoPendente !== null}
+        onOpenChange={(aberto) => {
+          if (!aberto) setTransicaoPendente(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {transicaoPendente?.acao.tituloConfirmacao ||
+                'Confirmar alteração'}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {transicaoPendente?.acao.descricaoConfirmacao ||
+                'Deseja confirmar a alteração de status deste orçamento?'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={async (e) => {
+                e.preventDefault();
+                if (!transicaoPendente) return;
+                const { orcamento, acao } = transicaoPendente;
+                setTransicaoPendente(null);
+                await executarAlteracaoStatus(orcamento.id, acao.destino);
+              }}
+              className={
+                transicaoPendente?.acao.variante === 'destructive'
+                  ? 'bg-destructive text-destructive-foreground hover:bg-destructive/90'
+                  : undefined
+              }
+            >
+              Confirmar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

@@ -8,6 +8,9 @@ import {
   getOrcamentoById,
   updateOrcamentoStatus,
 } from '@/src/services/orcamentos.service';
+import { getHistoricoLaudos } from '@/src/services/equipamentos.service';
+import type { HistoricoLaudo } from '@/src/types/equipamento';
+import type { OsEquipamentoItem } from '@/src/types/ordem';
 import type {
   ConverterOrcamentoPayload,
   Orcamento,
@@ -18,10 +21,12 @@ import {
   visualizarPdfOrcamento,
 } from '@/src/utils/pdf-orcamento';
 import { gerarLinkWhatsAppOrcamento } from '@/src/utils/whatsapp';
+import { useConfiguracoes } from '@/src/hooks/useConfiguracoes';
 import { toast } from 'sonner';
 
 export function useOrcamentoDetalhe(orcamentoId: string | number) {
   const router = useRouter();
+  const { configuracoes } = useConfiguracoes();
   const [orcamento, setOrcamento] = useState<Orcamento | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -30,6 +35,11 @@ export function useOrcamentoDetalhe(orcamentoId: string | number) {
   const [acaoLoading, setAcaoLoading] = useState(false);
   const [gerandoPdf, setGerandoPdf] = useState(false);
   const [convertendo, setConvertendo] = useState(false);
+
+  const [equipamentoHistorico, setEquipamentoHistorico] =
+    useState<OsEquipamentoItem | null>(null);
+  const [historicoLaudos, setHistoricoLaudos] = useState<HistoricoLaudo[]>([]);
+  const [loadingHistorico, setLoadingHistorico] = useState(false);
 
   const recarregar = useCallback(() => {
     setVersao((v) => v + 1);
@@ -99,7 +109,7 @@ export function useOrcamentoDetalhe(orcamentoId: string | number) {
     if (!orcamento) return;
     try {
       setGerandoPdf(true);
-      await baixarPdfOrcamento(orcamento);
+      await baixarPdfOrcamento(orcamento, configuracoes);
       toast.success('PDF do orçamento gerado!');
     } catch (err) {
       const msg =
@@ -108,13 +118,13 @@ export function useOrcamentoDetalhe(orcamentoId: string | number) {
     } finally {
       setGerandoPdf(false);
     }
-  }, [orcamento]);
+  }, [orcamento, configuracoes]);
 
   const visualizarPdf = useCallback(async () => {
     if (!orcamento) return;
     try {
       setGerandoPdf(true);
-      await visualizarPdfOrcamento(orcamento);
+      await visualizarPdfOrcamento(orcamento, configuracoes);
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Erro ao abrir PDF do orçamento';
@@ -122,18 +132,26 @@ export function useOrcamentoDetalhe(orcamentoId: string | number) {
     } finally {
       setGerandoPdf(false);
     }
-  }, [orcamento]);
+  }, [orcamento, configuracoes]);
 
   const abrirWhatsApp = useCallback(() => {
     if (!orcamento) return;
     const telefone = orcamento.cliente?.telefones?.[0]?.numero;
-    if (!telefone) {
-      toast.error('Este cliente não possui telefone cadastrado.');
-      return;
-    }
     const url = gerarLinkWhatsAppOrcamento(telefone, orcamento);
     window.open(url, '_blank', 'noopener,noreferrer');
-  }, [orcamento]);
+
+    if (orcamento.status === 'rascunho') {
+      toast('Orçamento aberto no WhatsApp', {
+        description: 'Deseja atualizar o status para Enviado?',
+        action: {
+          label: 'Marcar como Enviado',
+          onClick: () => {
+            void atualizarStatus('enviado');
+          },
+        },
+      });
+    }
+  }, [orcamento, atualizarStatus]);
 
   const converterEmOrdem = useCallback(
     async (payload?: ConverterOrcamentoPayload) => {
@@ -176,6 +194,34 @@ export function useOrcamentoDetalhe(orcamentoId: string | number) {
     }
   }, [orcamento, router]);
 
+  const abrirHistoricoLaudos = useCallback(
+    async (equipamento: OsEquipamentoItem) => {
+      setEquipamentoHistorico(equipamento);
+      setHistoricoLaudos([]);
+      setLoadingHistorico(true);
+      try {
+        const dados = await getHistoricoLaudos(
+          equipamento.equipamento_id ?? equipamento.id,
+        );
+        setHistoricoLaudos(dados);
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : 'Erro ao carregar histórico de laudos';
+        toast.error(msg);
+      } finally {
+        setLoadingHistorico(false);
+      }
+    },
+    [],
+  );
+
+  const fecharHistoricoLaudos = useCallback(() => {
+    setEquipamentoHistorico(null);
+    setHistoricoLaudos([]);
+  }, []);
+
   return {
     orcamento,
     loading,
@@ -183,6 +229,9 @@ export function useOrcamentoDetalhe(orcamentoId: string | number) {
     acaoLoading,
     gerandoPdf,
     convertendo,
+    equipamentoHistorico,
+    historicoLaudos,
+    loadingHistorico,
     recarregar,
     atualizarStatus,
     baixarPdf,
@@ -190,5 +239,7 @@ export function useOrcamentoDetalhe(orcamentoId: string | number) {
     abrirWhatsApp,
     converterEmOrdem,
     excluir,
+    abrirHistoricoLaudos,
+    fecharHistoricoLaudos,
   };
 }

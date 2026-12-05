@@ -1,5 +1,6 @@
 import type { jsPDF as JsPDFInstance } from 'jspdf';
 import { DADOS_EMPRESA } from '@/src/lib/empresa';
+import type { ConfiguracaoSistema } from '@/src/types/configuracao';
 import { ORCAMENTO_STATUS_LABELS, type Orcamento } from '@/src/types/orcamento';
 
 interface JsPDFWithAutoTable extends JsPDFInstance {
@@ -56,9 +57,22 @@ function garantirEspaco(
 
 async function gerarDocumentoPdfOrcamento(
   orcamento: Orcamento,
+  configuracoes?: ConfiguracaoSistema,
 ): Promise<JsPDFInstance> {
   const { jsPDF } = await import('jspdf');
   const { default: autoTable } = await import('jspdf-autotable');
+
+  const empresaNome = configuracoes?.empresa_nome || DADOS_EMPRESA.nome;
+  const empresaRazao =
+    configuracoes?.empresa_razao_social || DADOS_EMPRESA.razaoSocial;
+  const empresaCnpj = configuracoes?.empresa_cnpj || DADOS_EMPRESA.cnpj;
+  const empresaTelefone =
+    configuracoes?.empresa_telefone || DADOS_EMPRESA.telefone;
+  const empresaEmail = configuracoes?.empresa_email || DADOS_EMPRESA.email;
+  const empresaEndereco =
+    configuracoes?.empresa_endereco || DADOS_EMPRESA.endereco;
+  const exibirAssinatura =
+    configuracoes?.orcamento_exibir_assinatura_pdf ?? true;
 
   const doc = new jsPDF({
     orientation: 'portrait',
@@ -77,22 +91,18 @@ async function gerarDocumentoPdfOrcamento(
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(15);
-  doc.text(DADOS_EMPRESA.nome, marginX, 12);
+  doc.text(empresaNome, marginX, 12);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(203, 213, 225); // Slate 300
+  doc.text(`${empresaRazao} • CNPJ: ${empresaCnpj}`, marginX, 18);
   doc.text(
-    `${DADOS_EMPRESA.razaoSocial} • CNPJ: ${DADOS_EMPRESA.cnpj}`,
-    marginX,
-    18,
-  );
-  doc.text(
-    `Tel: ${DADOS_EMPRESA.telefone} • E-mail: ${DADOS_EMPRESA.email}`,
+    `Tel: ${empresaTelefone} • E-mail: ${empresaEmail}`,
     marginX,
     23,
   );
-  doc.text(DADOS_EMPRESA.endereco, marginX, 28);
+  doc.text(empresaEndereco, marginX, 28);
 
   // Bloco direito: Número, Emissão, Validade
   doc.setTextColor(255, 255, 255);
@@ -181,10 +191,14 @@ async function gerarDocumentoPdfOrcamento(
     y += 2;
 
     const servicosRows = orcamento.servicos.map((srv) => {
-      const eq = equipamentosMap.get(Number(srv.equipamento_id));
+      const eq = srv.equipamento_id
+        ? equipamentosMap.get(Number(srv.equipamento_id))
+        : undefined;
       const eqTexto = eq
         ? `${eq.marca} ${eq.btus ? `${eq.btus} BTUs` : ''} (${eq.local_instalacao})`.trim()
-        : `Equipamento #${srv.equipamento_id}`;
+        : srv.equipamento_id
+          ? `Equipamento #${srv.equipamento_id}`
+          : 'Não informado';
       const andarTexto = srv.andar?.descricao || eq?.andar?.descricao || '-';
       const qtd = Number(srv.quantidade) || 1;
       const unitario = Number(srv.valor) || 0;
@@ -367,18 +381,20 @@ async function gerarDocumentoPdfOrcamento(
   }
 
   // 7. Bloco de Aprovação / Assinatura
-  y = garantirEspaco(doc, y, 28);
-  y += 6;
+  if (exibirAssinatura) {
+    y = garantirEspaco(doc, y, 28);
+    y += 6;
 
-  doc.setDrawColor(148, 163, 184);
-  doc.line(marginX, y + 10, marginX + 85, y + 10);
-  doc.line(pageWidth - marginX - 55, y + 10, pageWidth - marginX, y + 10);
+    doc.setDrawColor(148, 163, 184);
+    doc.line(marginX, y + 10, marginX + 85, y + 10);
+    doc.line(pageWidth - marginX - 55, y + 10, pageWidth - marginX, y + 10);
 
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
-  doc.setTextColor(71, 85, 105);
-  doc.text('Assinatura do Cliente (Aprovação)', marginX, y + 14.5);
-  doc.text('Data: ____/____/________', pageWidth - marginX - 55, y + 14.5);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(71, 85, 105);
+    doc.text('Assinatura do Cliente (Aprovação)', marginX, y + 14.5);
+    doc.text('Data: ____/____/________', pageWidth - marginX - 55, y + 14.5);
+  }
 
   // 8. Rodapé com numeração de páginas
   const totalPaginas = doc.getNumberOfPages();
@@ -391,7 +407,7 @@ async function gerarDocumentoPdfOrcamento(
     doc.setFontSize(7.5);
     doc.setTextColor(100, 116, 139);
     doc.text(
-      `${DADOS_EMPRESA.nome} • Orçamento #${orcamento.numero_orcamento}`,
+      `${empresaNome} • Orçamento #${orcamento.numero_orcamento}`,
       marginX,
       pageHeight - 8.5,
     );
@@ -406,16 +422,20 @@ async function gerarDocumentoPdfOrcamento(
   return doc;
 }
 
-export async function baixarPdfOrcamento(orcamento: Orcamento): Promise<void> {
-  const doc = await gerarDocumentoPdfOrcamento(orcamento);
+export async function baixarPdfOrcamento(
+  orcamento: Orcamento,
+  configuracoes?: ConfiguracaoSistema,
+): Promise<void> {
+  const doc = await gerarDocumentoPdfOrcamento(orcamento, configuracoes);
   const nomeArquivo = `orcamento-${orcamento.numero_orcamento || orcamento.id}.pdf`;
   doc.save(nomeArquivo);
 }
 
 export async function visualizarPdfOrcamento(
   orcamento: Orcamento,
+  configuracoes?: ConfiguracaoSistema,
 ): Promise<void> {
-  const doc = await gerarDocumentoPdfOrcamento(orcamento);
+  const doc = await gerarDocumentoPdfOrcamento(orcamento, configuracoes);
   const blobUrl = doc.output('bloburl');
   window.open(blobUrl, '_blank', 'noopener,noreferrer');
 }

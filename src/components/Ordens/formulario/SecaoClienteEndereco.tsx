@@ -25,11 +25,11 @@ import { ClienteModalCadastro } from '@/src/components/Clientes/ClienteModalCada
 import type { Path, PathValue, UseFormReturn } from 'react-hook-form';
 import type { CriarOrdemFormData } from '@/src/types/ordem';
 import type { Cliente } from '@/src/types/cliente';
-import { AlertTriangle, MapPin, Plus, User as UserIcon } from 'lucide-react';
+import { AlertTriangle, MapPin, Plus, User as UserIcon, X } from 'lucide-react';
 
 interface ClienteEnderecoFields {
-  cliente_id: number;
-  endereco_id: number;
+  cliente_id?: number | null;
+  endereco_id?: number | null;
 }
 
 interface SecaoClienteEnderecoProps<
@@ -41,6 +41,8 @@ interface SecaoClienteEnderecoProps<
   loadingClientes: boolean;
   onClienteChange: (clienteId: number) => void;
   onAdicionarCliente?: (cliente?: Cliente) => void;
+  obrigatorio?: boolean;
+  titulo?: string;
 }
 
 export function SecaoClienteEndereco<
@@ -52,6 +54,8 @@ export function SecaoClienteEndereco<
   loadingClientes,
   onClienteChange,
   onAdicionarCliente,
+  obrigatorio = true,
+  titulo = '1. Cliente e Local de Atendimento',
 }: SecaoClienteEnderecoProps<T>) {
   const [modalNovoClienteAberto, setModalNovoClienteAberto] = useState(false);
   const {
@@ -86,23 +90,43 @@ export function SecaoClienteEndereco<
 
   return (
     <CardColapsavel
-      titulo="1. Cliente e Local de Atendimento"
+      titulo={titulo}
       icone={<UserIcon className="size-4 text-primary" />}
-      resumo={clienteAtual?.nome || 'Selecione cliente e endereço'}
-      defaultOpenMobile={true}
+      resumo={
+        clienteAtual?.nome ||
+        (obrigatorio
+          ? 'Selecione cliente e endereço'
+          : 'Opcional — selecione se desejar vincular')
+      }
+      defaultOpenMobile={obrigatorio}
       hasError={Boolean(errors.cliente_id || errors.endereco_id)}
       headerAction={
-        onAdicionarCliente ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setModalNovoClienteAberto(true)}
-            className="h-7 gap-1 border-dashed text-xs"
-          >
-            <Plus className="size-3.5" /> Novo
-            <span className="hidden sm:inline">Cliente</span>
-          </Button>
+        onAdicionarCliente || (!obrigatorio && clienteId > 0) ? (
+          <div className="flex items-center gap-1.5">
+            {!obrigatorio && clienteId > 0 && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => onClienteChange(0)}
+                className="text-muted-foreground hover:text-foreground h-7 gap-1 text-xs"
+              >
+                <X className="size-3.5" /> Limpar
+              </Button>
+            )}
+            {onAdicionarCliente && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setModalNovoClienteAberto(true)}
+                className="h-7 gap-1 border-dashed text-xs"
+              >
+                <Plus className="size-3.5" /> Novo
+                <span className="hidden sm:inline">Cliente</span>
+              </Button>
+            )}
+          </div>
         ) : undefined
       }
       className="bg-card/40 border-border/70"
@@ -111,7 +135,14 @@ export function SecaoClienteEndereco<
       <FieldGroup className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Field data-invalid={Boolean(clienteError)}>
           <FieldLabel htmlFor="os-cliente">
-            Cliente <span className="text-destructive">*</span>
+            Cliente{' '}
+            {obrigatorio ? (
+              <span className="text-destructive">*</span>
+            ) : (
+              <span className="text-muted-foreground text-xs font-normal">
+                (opcional)
+              </span>
+            )}
           </FieldLabel>
           <ComboboxSingle
             id="os-cliente"
@@ -133,7 +164,14 @@ export function SecaoClienteEndereco<
 
         <Field data-invalid={Boolean(enderecoError)}>
           <FieldLabel htmlFor="os-endereco">
-            Endereço de Atendimento <span className="text-destructive">*</span>
+            Endereço de Atendimento{' '}
+            {obrigatorio ? (
+              <span className="text-destructive">*</span>
+            ) : (
+              <span className="text-muted-foreground text-xs font-normal">
+                (opcional)
+              </span>
+            )}
           </FieldLabel>
           <Select
             value={enderecoId ? String(enderecoId) : ''}
@@ -176,7 +214,9 @@ export function SecaoClienteEndereco<
             <p className="text-warning flex items-center gap-1.5 text-xs">
               <AlertTriangle className="size-3.5 shrink-0" />
               <span>
-                O cliente precisa ter ao menos um endereço cadastrado.
+                {obrigatorio
+                  ? 'O cliente precisa ter ao menos um endereço cadastrado.'
+                  : 'Este cliente não possui endereço cadastrado.'}
               </span>
             </p>
           )}

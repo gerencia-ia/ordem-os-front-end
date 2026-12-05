@@ -15,6 +15,7 @@ import {
 import { Button } from '@/src/components/Ui/button';
 import { cn } from '@/src/lib/utils';
 import { usePermissions } from '@/src/hooks/usePermissions';
+import { useConfiguracoes } from '@/src/hooks/useConfiguracoes';
 
 interface BarraLateralProps {
   estaAberta: boolean;
@@ -36,6 +37,7 @@ type MenuItem = {
 export function BarraLateral({ estaAberta, aoFechar }: BarraLateralProps) {
   const pathname = usePathname();
   const { podeAcessar } = usePermissions();
+  const { configuracoes } = useConfiguracoes();
 
   const todosMenus: MenuItem[] = [
     {
@@ -91,13 +93,7 @@ export function BarraLateral({ estaAberta, aoFechar }: BarraLateralProps) {
       );
 
       return { ...menu, children: childrenFilhos };
-    })
-    .filter(
-      (menu) =>
-        !menu.children ||
-        menu.children.length > 0 ||
-        menu.href !== '/configuracoes',
-    );
+    });
 
   const isAtivo = (href: string) => {
     if (href === '/') return pathname === '/';
@@ -131,12 +127,23 @@ export function BarraLateral({ estaAberta, aoFechar }: BarraLateralProps) {
           estaAberta ? 'translate-x-0' : '-translate-x-full',
         )}
       >
-        <div className="p-6 border-b border-primary/20 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 bg-primary-foreground rounded-lg flex items-center justify-center">
-              <span className="font-bold text-primary text-sm">OS</span>
-            </div>
-            <span className="font-bold text-lg">OSControl</span>
+        <div className="p-6 border-b border-primary/20 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            {configuracoes.logo_url ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={configuracoes.logo_url}
+                alt={configuracoes.empresa_nome || 'Logo do sistema'}
+                className="size-8 rounded-lg object-contain bg-primary-foreground/95 p-0.5 shrink-0"
+              />
+            ) : (
+              <div className="w-8 h-8 bg-primary-foreground rounded-lg flex items-center justify-center shrink-0">
+                <span className="font-bold text-primary text-sm">OS</span>
+              </div>
+            )}
+            <span className="font-bold text-lg truncate">
+              {configuracoes.empresa_nome || 'OSControl'}
+            </span>
           </div>
           <Button
             variant="ghost"

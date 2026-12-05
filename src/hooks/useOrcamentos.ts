@@ -4,8 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   deleteOrcamento,
   getOrcamentos,
+  updateOrcamentoStatus,
 } from '@/src/services/orcamentos.service';
-import type { Orcamento } from '@/src/types/orcamento';
+import type { Orcamento, OrcamentoStatusEditavel } from '@/src/types/orcamento';
 import { toast } from 'sonner';
 
 const normalizar = (val?: string | null) =>
@@ -76,6 +77,28 @@ export function useOrcamentos() {
       } catch (err) {
         const msg =
           err instanceof Error ? err.message : 'Erro ao excluir orçamento';
+        toast.error(msg);
+        return false;
+      }
+    },
+    [recarregar],
+  );
+
+  const alterarStatusOrcamento = useCallback(
+    async (
+      id: string | number,
+      novoStatus: OrcamentoStatusEditavel,
+    ): Promise<boolean> => {
+      try {
+        await updateOrcamentoStatus(id, novoStatus);
+        toast.success('Status do orçamento atualizado!');
+        recarregar();
+        return true;
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : 'Erro ao atualizar status do orçamento';
         toast.error(msg);
         return false;
       }
@@ -157,5 +180,6 @@ export function useOrcamentos() {
     limparFiltros,
     recarregar,
     excluirOrcamento,
+    alterarStatusOrcamento,
   };
 }

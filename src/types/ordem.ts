@@ -10,6 +10,39 @@ export interface Status {
   nome: string;
 }
 
+export const ORDEM_STATUS_ID = {
+  NAO_INICIADA: 1,
+  EM_ANDAMENTO: 2,
+  CONCLUIDA: 3,
+  CANCELADA: 4,
+} as const;
+
+export function resolverStatusIdPorNome(
+  statusList: Status[],
+  tipo: 'nao_iniciada' | 'em_andamento' | 'concluida' | 'cancelada',
+): number {
+  const normalizar = (val?: string | null) =>
+    (val ?? '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+
+  const match = statusList.find((s) => {
+    const n = normalizar(s.nome);
+    if (tipo === 'nao_iniciada') return n.includes('nao iniciad');
+    if (tipo === 'em_andamento')
+      return n.includes('andamento') || n.includes('progresso');
+    if (tipo === 'concluida') return n.includes('conclui');
+    return n.includes('cancelad');
+  });
+
+  if (match) return Number(match.id);
+  if (tipo === 'nao_iniciada') return ORDEM_STATUS_ID.NAO_INICIADA;
+  if (tipo === 'em_andamento') return ORDEM_STATUS_ID.EM_ANDAMENTO;
+  if (tipo === 'concluida') return ORDEM_STATUS_ID.CONCLUIDA;
+  return ORDEM_STATUS_ID.CANCELADA;
+}
+
 export function isOrdemEncerrada(statusId?: number | string | null): boolean {
   const id = Number(statusId);
   return id === 3 || id === 4;
@@ -135,7 +168,6 @@ export const criarOrdemFormSchema = z
     endereco_id: z.coerce
       .number()
       .min(1, 'Selecione o endereço de atendimento'),
-    status_id: z.coerce.number().min(1, 'Selecione o status inicial'),
     prioridade_id: z.coerce.number().min(1, 'Selecione a prioridade'),
     data_agendamento: z.string().optional(),
     data_vencimento: z.string().optional(),

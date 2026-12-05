@@ -140,7 +140,11 @@ export function EquipamentoModalCadastro({
       />
 
       <form
-        onSubmit={handleSubmit(onSubmit)}
+        onSubmit={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          void handleSubmit(onSubmit)(e);
+        }}
         className="flex min-h-0 flex-1 flex-col overflow-hidden"
       >
         <ModalFormularioBody>

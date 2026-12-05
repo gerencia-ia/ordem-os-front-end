@@ -19,6 +19,25 @@ import {
 } from '@/src/components/Ui/popover';
 import { cn } from '@/src/lib/utils';
 
+function useAllowScrollInsideModal() {
+  const [node, setNode] = React.useState<HTMLDivElement | null>(null);
+
+  React.useEffect(() => {
+    if (!node) return;
+    const stopPropagation = (e: Event) => {
+      e.stopPropagation();
+    };
+    node.addEventListener('wheel', stopPropagation, { passive: true });
+    node.addEventListener('touchmove', stopPropagation, { passive: true });
+    return () => {
+      node.removeEventListener('wheel', stopPropagation);
+      node.removeEventListener('touchmove', stopPropagation);
+    };
+  }, [node]);
+
+  return setNode;
+}
+
 export interface ComboboxOption {
   value: string;
   label: string;
@@ -61,6 +80,7 @@ export function ComboboxSingle({
 }: ComboboxSingleProps) {
   const [open, setOpen] = React.useState(false);
   const listboxId = React.useId();
+  const listScrollRef = useAllowScrollInsideModal();
 
   const selectedOption = React.useMemo(
     () => options.find((opt) => opt.value === value),
@@ -130,7 +150,11 @@ export function ComboboxSingle({
             placeholder={searchPlaceholder}
             className="text-base md:text-sm"
           />
-          <CommandList id={listboxId} className="max-h-60 overscroll-contain">
+          <CommandList
+            ref={listScrollRef}
+            id={listboxId}
+            className="max-h-60 overscroll-contain"
+          >
             <CommandEmpty>{emptyMessage}</CommandEmpty>
             <CommandGroup>
               {options.map((opt) => {
@@ -204,6 +228,7 @@ export function ComboboxMultiple({
 }: ComboboxMultipleProps) {
   const [open, setOpen] = React.useState(false);
   const listboxId = React.useId();
+  const listScrollRef = useAllowScrollInsideModal();
 
   const optionMap = React.useMemo(
     () => new Map(options.map((opt) => [opt.value, opt])),
@@ -315,7 +340,11 @@ export function ComboboxMultiple({
             placeholder={searchPlaceholder}
             className="text-base md:text-sm"
           />
-          <CommandList id={listboxId} className="max-h-60 overscroll-contain">
+          <CommandList
+            ref={listScrollRef}
+            id={listboxId}
+            className="max-h-60 overscroll-contain"
+          >
             <CommandEmpty>{emptyMessage}</CommandEmpty>
             <CommandGroup>
               {options.map((opt) => {
