@@ -21,6 +21,7 @@ import {
 import type { Cliente } from '@/src/types/cliente';
 import { formatarTelefone } from '@/src/utils/phone';
 import { gerarLinkWhatsApp } from '@/src/utils/whatsapp';
+import { useConfiguracoes } from '@/src/hooks/useConfiguracoes';
 import {
   Calendar,
   Edit,
@@ -44,6 +45,7 @@ export function ClienteTabela({
   onEditar,
   onExcluir,
 }: ClienteTabelaProps) {
+  const { configuracoes } = useConfiguracoes();
   if (loading) {
     return (
       <div className="rounded-md border overflow-hidden">
@@ -158,7 +160,11 @@ export function ClienteTabela({
                           <Phone className="h-3 w-3 text-muted-foreground shrink-0" />
                           <span>{formatarTelefone(tel.numero)}</span>
                           <a
-                            href={gerarLinkWhatsApp(tel.numero, cliente.nome)}
+                            href={gerarLinkWhatsApp(
+                              tel.numero,
+                              cliente.nome,
+                              configuracoes.os_template_whatsapp,
+                            )}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-emerald-500 hover:text-emerald-600 transition-colors p-0.5"

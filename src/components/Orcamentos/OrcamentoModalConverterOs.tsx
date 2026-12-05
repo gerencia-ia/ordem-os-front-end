@@ -27,6 +27,7 @@ import {
 import { Spinner } from '@/src/components/Ui/spinner';
 import { getPrioridades } from '@/src/services/prioridades.service';
 import { getUsuarios } from '@/src/services/usuarios.service';
+import { useConfiguracoes } from '@/src/hooks/useConfiguracoes';
 import type { Prioridade } from '@/src/types/ordem';
 import type { Usuario } from '@/src/types/usuario';
 import type {
@@ -52,6 +53,7 @@ export function OrcamentoModalConverterOs({
   onEditarOrcamento,
   convertendo,
 }: OrcamentoModalConverterOsProps) {
+  const { configuracoes } = useConfiguracoes();
   const [prioridades, setPrioridades] = useState<Prioridade[]>([]);
   const [tecnicos, setTecnicos] = useState<Usuario[]>([]);
   const [loadingApoio, setLoadingApoio] = useState(false);
@@ -79,7 +81,11 @@ export function OrcamentoModalConverterOs({
         if (ativo) {
           setPrioridades(prios);
           if (prios.length > 0) {
-            setPrioridadeId(String(prios[0].id));
+            const padraoId = configuracoes.os_prioridade_padrao_id;
+            const prioridadeValida = padraoId
+              ? prios.find((p) => Number(p.id) === Number(padraoId))
+              : undefined;
+            setPrioridadeId(String(prioridadeValida?.id ?? prios[0].id));
           }
           const apenasTecnicos = usuarios.filter(
             (u) =>
@@ -103,7 +109,7 @@ export function OrcamentoModalConverterOs({
     return () => {
       ativo = false;
     };
-  }, [aberto]);
+  }, [aberto, configuracoes.os_prioridade_padrao_id]);
 
   const semCliente = !orcamento.cliente;
   const semEndereco = !orcamento.endereco;

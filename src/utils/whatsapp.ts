@@ -4,12 +4,23 @@ import type { Orcamento } from '@/src/types/orcamento';
 export function gerarLinkWhatsApp(
   telefone: string,
   nomeCliente?: string,
+  template?: string | null,
 ): string {
   const digitos = limparTelefone(telefone);
   const numeroCompleto = digitos.startsWith('55') ? digitos : `55${digitos}`;
-  const texto = nomeCliente
-    ? `Olá ${nomeCliente}, tudo bem? Entramos em contato a respeito da sua Ordem de Serviço.`
-    : 'Olá, tudo bem?';
+
+  let texto: string;
+  if (template?.trim()) {
+    texto = template
+      .replace(/\{\{\s*cliente\s*\}\}/gi, nomeCliente?.trim() || '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+  } else {
+    texto = nomeCliente
+      ? `Olá ${nomeCliente}, tudo bem? Entramos em contato a respeito da sua Ordem de Serviço.`
+      : 'Olá, tudo bem?';
+  }
+
   return `https://wa.me/${numeroCompleto}?text=${encodeURIComponent(texto)}`;
 }
 

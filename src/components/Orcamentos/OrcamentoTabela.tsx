@@ -48,6 +48,7 @@ import {
 } from '@/src/types/orcamento';
 import { baixarPdfOrcamento } from '@/src/utils/pdf-orcamento';
 import { gerarLinkWhatsAppOrcamento } from '@/src/utils/whatsapp';
+import { useConfiguracoes } from '@/src/hooks/useConfiguracoes';
 import {
   CheckCircle2,
   Eye,
@@ -103,6 +104,7 @@ export function OrcamentoTabela({
   onAlterarStatus,
   onLimparFiltros,
 }: OrcamentoTabelaProps) {
+  const { configuracoes } = useConfiguracoes();
   const [pdfGerandoId, setPdfGerandoId] = useState<number | null>(null);
   const [alterandoStatusId, setAlterandoStatusId] = useState<number | null>(
     null,
@@ -142,7 +144,7 @@ export function OrcamentoTabela({
   const handleBaixarPdf = async (orcamento: Orcamento) => {
     try {
       setPdfGerandoId(orcamento.id);
-      await baixarPdfOrcamento(orcamento);
+      await baixarPdfOrcamento(orcamento, configuracoes);
       toast.success('PDF do orçamento gerado!');
     } catch (err) {
       const msg =

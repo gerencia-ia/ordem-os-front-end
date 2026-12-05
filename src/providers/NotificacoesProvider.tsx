@@ -12,6 +12,7 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 
 import { obterToken } from '@/src/services/auth.service';
+import { useConfiguracoes } from '@/src/hooks/useConfiguracoes';
 import {
   deleteNotificacao,
   getNaoLidasCount,
@@ -51,6 +52,8 @@ export function NotificacoesProvider({
 }) {
   const router = useRouter();
   const routerRef = useRef(router);
+  const { preferencias } = useConfiguracoes();
+  const preferenciasRef = useRef(preferencias);
 
   const [notificacoes, setNotificacoes] = useState<Notificacao[]>([]);
   const [naoLidasCount, setNaoLidasCount] = useState<number>(0);
@@ -195,7 +198,8 @@ export function NotificacoesProvider({
     routerRef.current = router;
     marcarComoLidaRef.current = marcarComoLida;
     recarregarRef.current = recarregar;
-  }, [router, marcarComoLida, recarregar]);
+    preferenciasRef.current = preferencias;
+  }, [router, marcarComoLida, recarregar, preferencias]);
 
   useEffect(() => {
     ativoRef.current = true;
@@ -261,19 +265,26 @@ export function NotificacoesProvider({
             });
             setNaoLidasCount(payload.nao_lidas_count);
 
-            const rota = obterRotaNotificacao(nova);
-            toast.info(nova.titulo, {
-              description: nova.mensagem,
-              action: rota
-                ? {
-                    label: 'Abrir',
-                    onClick: () => {
-                      void marcarComoLidaRef.current(nova.id);
-                      routerRef.current.push(rota);
-                    },
-                  }
-                : undefined,
-            });
+            const prefs = preferenciasRef.current;
+            const deveExibirToast =
+              prefs.exibir_toast_tempo_real &&
+              !prefs.tipos_desativados.includes(nova.tipo);
+
+            if (deveExibirToast) {
+              const rota = obterRotaNotificacao(nova);
+              toast.info(nova.titulo, {
+                description: nova.mensagem,
+                action: rota
+                  ? {
+                      label: 'Abrir',
+                      onClick: () => {
+                        void marcarComoLidaRef.current(nova.id);
+                        routerRef.current.push(rota);
+                      },
+                    }
+                  : undefined,
+              });
+            }
             break;
           }
           case 'notificacao_lida': {

@@ -21,10 +21,12 @@ import {
   visualizarPdfOrcamento,
 } from '@/src/utils/pdf-orcamento';
 import { gerarLinkWhatsAppOrcamento } from '@/src/utils/whatsapp';
+import { useConfiguracoes } from '@/src/hooks/useConfiguracoes';
 import { toast } from 'sonner';
 
 export function useOrcamentoDetalhe(orcamentoId: string | number) {
   const router = useRouter();
+  const { configuracoes } = useConfiguracoes();
   const [orcamento, setOrcamento] = useState<Orcamento | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -107,7 +109,7 @@ export function useOrcamentoDetalhe(orcamentoId: string | number) {
     if (!orcamento) return;
     try {
       setGerandoPdf(true);
-      await baixarPdfOrcamento(orcamento);
+      await baixarPdfOrcamento(orcamento, configuracoes);
       toast.success('PDF do orçamento gerado!');
     } catch (err) {
       const msg =
@@ -116,13 +118,13 @@ export function useOrcamentoDetalhe(orcamentoId: string | number) {
     } finally {
       setGerandoPdf(false);
     }
-  }, [orcamento]);
+  }, [orcamento, configuracoes]);
 
   const visualizarPdf = useCallback(async () => {
     if (!orcamento) return;
     try {
       setGerandoPdf(true);
-      await visualizarPdfOrcamento(orcamento);
+      await visualizarPdfOrcamento(orcamento, configuracoes);
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Erro ao abrir PDF do orçamento';
@@ -130,7 +132,7 @@ export function useOrcamentoDetalhe(orcamentoId: string | number) {
     } finally {
       setGerandoPdf(false);
     }
-  }, [orcamento]);
+  }, [orcamento, configuracoes]);
 
   const abrirWhatsApp = useCallback(() => {
     if (!orcamento) return;

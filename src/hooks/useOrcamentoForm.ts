@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@/src/lib/zod-resolver';
 import { DADOS_EMPRESA } from '@/src/lib/empresa';
+import { useConfiguracoes } from '@/src/hooks/useConfiguracoes';
 import {
   orcamentoFormSchema,
   type AtualizarOrcamentoPayload,
@@ -38,9 +39,11 @@ interface UseOrcamentoFormProps {
   onSuccess?: () => void;
 }
 
-function calcularDataValidadePadrao(): string {
+function calcularDataValidadePadrao(
+  validadeDias: number = DADOS_EMPRESA.validadePadraoDias,
+): string {
   const data = new Date();
-  data.setDate(data.getDate() + DADOS_EMPRESA.validadePadraoDias);
+  data.setDate(data.getDate() + validadeDias);
   return data.toISOString().split('T')[0];
 }
 
@@ -53,6 +56,7 @@ export function useOrcamentoForm({
   orcamentoInicial,
   onSuccess,
 }: UseOrcamentoFormProps = {}) {
+  const { configuracoes } = useConfiguracoes();
   const isEdicao = Boolean(orcamentoInicial?.id);
   const isAprovado = orcamentoInicial?.status === 'aprovado';
 
@@ -83,11 +87,18 @@ export function useOrcamentoForm({
       endereco_id: orcamentoInicial?.endereco?.id ?? 0,
       data_validade: orcamentoInicial
         ? normalizarDataInput(orcamentoInicial.data_validade)
-        : calcularDataValidadePadrao(),
+        : calcularDataValidadePadrao(
+            configuracoes.orcamento_validade_padrao_dias,
+          ),
       desconto: orcamentoInicial ? Number(orcamentoInicial.desconto) || 0 : 0,
       condicoes_pagamento:
-        orcamentoInicial?.condicoes_pagamento ?? DADOS_EMPRESA.condicoesPadrao,
-      observacao: orcamentoInicial?.observacao ?? '',
+        orcamentoInicial?.condicoes_pagamento ??
+        configuracoes.orcamento_condicoes_pagamento_padrao ??
+        DADOS_EMPRESA.condicoesPadrao,
+      observacao:
+        orcamentoInicial?.observacao ??
+        configuracoes.orcamento_observacao_padrao ??
+        '',
       equipamento_ids: (orcamentoInicial?.equipamentos || []).map((eq) =>
         Number(eq.equipamento_id ?? eq.id),
       ),
