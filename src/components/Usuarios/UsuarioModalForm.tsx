@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Controller } from 'react-hook-form';
+import { Eye, EyeOff } from 'lucide-react';
 import {
   ModalFormulario,
   ModalFormularioBody,
@@ -51,6 +52,7 @@ export function UsuarioModalForm({
   onSucesso,
 }: UsuarioModalFormProps) {
   const isEdicao = Boolean(user);
+  const [mostrarSenha, setMostrarSenha] = useState(false);
   const { roles, loading: loadingRoles } = useRoles();
   const {
     usuario: usuarioLogado,
@@ -73,6 +75,7 @@ export function UsuarioModalForm({
     userParaEdicao: user,
     roleIdPadrao: isEdicao ? undefined : roleIdInicial,
     onSuccess: () => {
+      setMostrarSenha(false);
       onOpenChange(false);
       onSucesso();
     },
@@ -268,17 +271,33 @@ export function UsuarioModalForm({
                   </>
                 )}
               </FieldLabel>
-              <Input
-                id={`${prefix}senha`}
-                type="password"
-                placeholder={
-                  isEdicao
-                    ? 'Deixe em branco para manter a atual'
-                    : 'Mínimo 6 caracteres'
-                }
-                aria-invalid={Boolean(errors.senha)}
-                {...register('senha')}
-              />
+              <div className="relative">
+                <Input
+                  id={`${prefix}senha`}
+                  type={mostrarSenha ? 'text' : 'password'}
+                  placeholder={
+                    isEdicao
+                      ? 'Deixe em branco para manter a atual'
+                      : 'Mínimo 6 caracteres'
+                  }
+                  className="pr-10"
+                  aria-invalid={Boolean(errors.senha)}
+                  {...register('senha')}
+                />
+                <button
+                  type="button"
+                  onClick={() => setMostrarSenha((prev) => !prev)}
+                  aria-label={mostrarSenha ? 'Ocultar senha' : 'Mostrar senha'}
+                  className="absolute right-0 top-0 flex h-full items-center px-3 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                  disabled={salvando}
+                >
+                  {mostrarSenha ? (
+                    <EyeOff className="size-4" />
+                  ) : (
+                    <Eye className="size-4" />
+                  )}
+                </button>
+              </div>
               <FieldError errors={[errors.senha]} />
             </Field>
           </FieldGroup>
