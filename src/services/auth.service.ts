@@ -17,6 +17,8 @@ export interface UsuarioLogado {
 
 export interface LoginResponse {
   token: string;
+  expires_at?: string;
+  remember_me?: boolean;
   user: UsuarioLogado;
 }
 
@@ -26,18 +28,34 @@ export type TokenPayload = UsuarioLogado;
 let cachedToken: string | null = null;
 let cachedUsuario: UsuarioLogado | null = null;
 
-// Salvar dados do usuário no localStorage
-export function salvarUsuario(user: UsuarioLogado): void {
+function obterStorageAtivo(): Storage | null {
+  if (typeof window === 'undefined') return null;
+  if (localStorage.getItem('token')) return localStorage;
+  if (sessionStorage.getItem('token')) return sessionStorage;
+  return null;
+}
+
+// Salvar dados do usuário no storage da sessão ativa
+export function salvarUsuario(
+  user: UsuarioLogado,
+  lembrarMe?: boolean,
+): void {
   cachedUsuario = user;
   if (typeof window === 'undefined') return;
   try {
-    localStorage.setItem('usuario', JSON.stringify(user));
+    const storage =
+      lembrarMe !== undefined
+        ? lembrarMe
+          ? localStorage
+          : sessionStorage
+        : (obterStorageAtivo() ?? localStorage);
+    storage.setItem('usuario', JSON.stringify(user));
   } catch (error) {
-    console.error('Erro ao salvar usuário no localStorage:', error);
+    console.error('Erro ao salvar usuário no storage:', error);
   }
 }
 
-// Obter usuário logado diretamente do localStorage (sem jwt-decode)
+// Obter usuário logado diretamente do storage ativo (sem jwt-decode)
 export function getUsuario(): UsuarioLogado | null {
   if (typeof window === 'undefined') return null;
 
@@ -52,7 +70,11 @@ export function getUsuario(): UsuarioLogado | null {
   }
 
   try {
-    const userJson = localStorage.getItem('usuario');
+    const storage = obterStorageAtivo();
+    const userJson =
+      storage?.getItem('usuario') ??
+      localStorage.getItem('usuario') ??
+      sessionStorage.getItem('usuario');
     if (!userJson) {
       cachedUsuario = null;
       return null;
@@ -66,24 +88,26 @@ export function getUsuario(): UsuarioLogado | null {
   }
 }
 
-// Remover dados do usuário do localStorage
+// Remover dados do usuário de ambos os storages
 export function removerUsuario(): void {
   cachedUsuario = null;
   if (typeof window === 'undefined') return;
   localStorage.removeItem('usuario');
+  sessionStorage.removeItem('usuario');
 }
 
-// Fazer login enviando 'password' e armazenando token e usuário
+// Fazer login enviando 'password' e 'remember_me' e armazenando token e usuário
 export async function loginUsuario(
   cpf: string,
   password: string,
+  lembrarMe = false,
 ): Promise<LoginResponse> {
   const response = await fetch(`${API_BASE_URL}/login`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ cpf, password }),
+    body: JSON.stringify({ cpf, password, remember_me: lembrarMe }),
   });
 
   if (!response.ok) {
@@ -102,26 +126,32 @@ export async function loginUsuario(
 
   const data: LoginResponse = await response.json();
 
-  salvarToken(data.token);
+  salvarToken(data.token, lembrarMe);
   if (data.user) {
-    salvarUsuario(data.user);
+    salvarUsuario(data.user, lembrarMe);
   }
 
   return data;
 }
 
-// Armazenar token no localStorage
-export function salvarToken(token: string): void {
+// Armazenar token no localStorage (lembrarMe=true) ou sessionStorage (lembrarMe=false)
+export function salvarToken(token: string, lembrarMe = false): void {
   cachedToken = token;
   if (typeof window === 'undefined') return;
-  localStorage.setItem('token', token);
+
+  const destino = lembrarMe ? localStorage : sessionStorage;
+  const oposto = lembrarMe ? sessionStorage : localStorage;
+
+  oposto.removeItem('token');
+  oposto.removeItem('usuario');
+  destino.setItem('token', token);
   window.dispatchEvent(new Event('auth:login'));
 }
 
-// Recuperar token do localStorage
+// Recuperar token do localStorage ou sessionStorage
 export function obterToken(): string | null {
   if (typeof window === 'undefined') return null;
-  return localStorage.getItem('token');
+  return localStorage.getItem('token') ?? sessionStorage.getItem('token');
 }
 
 // Obter headers com autenticação
@@ -136,13 +166,15 @@ export function obterHeadersAutenticados(): HeadersInit {
   return headers;
 }
 
-// Limpeza local de credenciais
+// Limpeza local de credenciais (preserva 'cpf' salvo para o próximo login)
 export function removerToken(): void {
   cachedToken = null;
   cachedUsuario = null;
   if (typeof window === 'undefined') return;
   localStorage.removeItem('token');
   localStorage.removeItem('usuario');
+  sessionStorage.removeItem('token');
+  sessionStorage.removeItem('usuario');
   window.dispatchEvent(new Event('auth:logout'));
 }
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Card,
@@ -14,25 +14,53 @@ import { Input } from '@/src/components/Ui/input';
 import { Label } from '@/src/components/Ui/label';
 import { Alert, AlertDescription } from '@/src/components/Ui/alert';
 import { Checkbox } from '@/src/components/Ui/checkbox';
-import { LogIn, AlertCircle, Loader2 } from 'lucide-react';
-import { loginUsuario } from '@/src/services/auth.service';
+import { LogIn, AlertCircle, Loader2, Eye, EyeOff } from 'lucide-react';
+import { estaAutenticado, loginUsuario } from '@/src/services/auth.service';
+
+const subscribeStorage = (callback: () => void) => {
+  if (typeof window === 'undefined') return () => {};
+  window.addEventListener('storage', callback);
+  return () => window.removeEventListener('storage', callback);
+};
+
+const obterCpfSalvo = () => {
+  if (typeof window === 'undefined') return '';
+  return localStorage.getItem('cpf') ?? '';
+};
+
+const formatCPF = (value: string) => {
+  const numbers = value.replace(/\D/g, '').slice(0, 11);
+
+  return numbers
+    .replace(/(\d{3})(\d)/, '$1.$2')
+    .replace(/(\d{3})(\d)/, '$1.$2')
+    .replace(/(\d{3})(\d{1,2})$/, '$1-$2');
+};
 
 export default function LoginPage() {
   const router = useRouter();
-  const [cpf, setCpf] = useState('');
+  const cpfSalvo = useSyncExternalStore(
+    subscribeStorage,
+    obterCpfSalvo,
+    () => '',
+  );
+  const [cpfEditado, setCpfEditado] = useState<string | null>(null);
   const [senha, setSenha] = useState('');
-  const [lembrarMe, setLembrarMe] = useState(false);
+  const [mostrarSenha, setMostrarSenha] = useState(false);
+  const [lembrarMeEditado, setLembrarMeEditado] = useState<boolean | null>(
+    null,
+  );
   const [loading, setLoading] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
-  const formatCPF = (value: string) => {
-    const numbers = value.replace(/\D/g, '').slice(0, 11);
+  const cpf = cpfEditado ?? (cpfSalvo ? formatCPF(cpfSalvo) : '');
+  const lembrarMe = lembrarMeEditado ?? Boolean(cpfSalvo);
 
-    return numbers
-      .replace(/(\d{3})(\d)/, '$1.$2')
-      .replace(/(\d{3})(\d)/, '$1.$2')
-      .replace(/(\d{3})(\d{1,2})$/, '$1-$2');
-  };
+  useEffect(() => {
+    if (estaAutenticado()) {
+      router.replace('/painel');
+    }
+  }, [router]);
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErro(null);
@@ -55,11 +83,13 @@ export default function LoginPage() {
         return;
       }
 
-      // Envia o CPF sem máscara para a API (com parâmetro 'password')
-      await loginUsuario(cpfLimpo, senha);
+      // Envia o CPF sem máscara para a API (com parâmetro 'password' e 'remember_me')
+      await loginUsuario(cpfLimpo, senha, lembrarMe);
 
       if (lembrarMe) {
         localStorage.setItem('cpf', cpfLimpo);
+      } else {
+        localStorage.removeItem('cpf');
       }
 
       router.push('/ordens');
@@ -118,7 +148,7 @@ export default function LoginPage() {
                   type="text"
                   placeholder="000.000.000-00"
                   value={cpf}
-                  onChange={(e) => setCpf(formatCPF(e.target.value))}
+                  onChange={(e) => setCpfEditado(formatCPF(e.target.value))}
                   maxLength={14}
                   disabled={loading}
                 />
@@ -137,14 +167,32 @@ export default function LoginPage() {
                     Esqueceu a senha?
                   </a>
                 </div>
-                <Input
-                  id="senha"
-                  type="password"
-                  placeholder="••••••••"
-                  value={senha}
-                  onChange={(e) => setSenha(e.target.value)}
-                  disabled={loading}
-                />
+                <div className="relative">
+                  <Input
+                    id="senha"
+                    type={mostrarSenha ? 'text' : 'password'}
+                    placeholder="••••••••"
+                    value={senha}
+                    onChange={(e) => setSenha(e.target.value)}
+                    className="pr-10"
+                    disabled={loading}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setMostrarSenha((prev) => !prev)}
+                    aria-label={
+                      mostrarSenha ? 'Ocultar senha' : 'Mostrar senha'
+                    }
+                    className="absolute right-0 top-0 flex h-full items-center px-3 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                    disabled={loading}
+                  >
+                    {mostrarSenha ? (
+                      <EyeOff className="size-4" />
+                    ) : (
+                      <Eye className="size-4" />
+                    )}
+                  </button>
+                </div>
               </div>
 
               {/* Remember Me */}
@@ -153,7 +201,7 @@ export default function LoginPage() {
                   id="lembrar"
                   checked={lembrarMe}
                   onCheckedChange={(checked) =>
-                    setLembrarMe(checked as boolean)
+                    setLembrarMeEditado(Boolean(checked))
                   }
                   disabled={loading}
                 />
